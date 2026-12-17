@@ -1,0 +1,201 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { SITE } from '../config/site';
+import { EDITORIAL_LEAD, SPEC_VERIFIED_DATE, SPEC_VERIFIED_ISO } from '../data/ergoData';
+
+const title = 'Contact & Spec Corrections | ErgoAtlas';
+const description =
+  'Report a chair or standing desk millimeter discrepancy, request a regional retailer, or reach the ErgoAtlas calibration desk directly.';
+
+const correctionsEmail = 'ea@ergoatlas.com';
+
+const contactLd = {
+  '@context': 'https://schema.org',
+  '@type': 'ContactPage',
+  name: title,
+  url: `${SITE.url}/contact/`,
+  dateModified: SPEC_VERIFIED_ISO,
+  mainEntity: {
+    '@type': 'Organization',
+    name: SITE.name,
+    url: SITE.url,
+    logo: `${SITE.url}/brand-icon-512.png`,
+    email: SITE.email,
+    correctionsPolicy: `${SITE.url}/contact/#corrections`,
+  },
+};
+
+const breadcrumbLd = {
+  '@context': 'https://schema.org',
+  '@type': 'BreadcrumbList',
+  itemListElement: [
+    { '@type': 'ListItem', position: 1, name: 'Home', item: `${SITE.url}/` },
+    { '@type': 'ListItem', position: 2, name: 'Contact', item: `${SITE.url}/contact/` },
+  ],
+};
+---
+
+<BaseLayout
+  title={title}
+  description={description}
+  canonical={`${SITE.url}/contact/`}
+  pageType="contact"
+  jsonLd={[contactLd, breadcrumbLd]}
+>
+  <article class="ea-shell">
+    <section class="ea-section" data-track-sec="contact_hero">
+      <div class="ea-eyebrow-row">
+        <span class="ea-eyebrow">SPECIFICATION DESK · MILLIMETER VERIFICATION</span>
+        <span class="ea-verified-stamp">Spec Sheets Verified: {SPEC_VERIFIED_DATE}</span>
+      </div>
+      <h1 class="ea-h1">Contact &amp; Specification Corrections</h1>
+      <p class="ea-lead">
+        Spot a cylinder revision, frame-only vs 25 mm top discrepancy, or regional SKU height difference? Email our calibration &amp; corrections desk at
+        <a href={`mailto:${correctionsEmail}`} class="ea-email-link">{correctionsEmail}</a> (or general support at{' '}
+        <a href={`mailto:${SITE.email}`} class="ea-email-link">{SITE.email}</a>). Every verified change is reviewed by{' '}
+        <a href="/about/#editorial-board" class="ea-link">{EDITORIAL_LEAD.name}</a> and published publicly in our{' '}
+        <a href="/about/#changelog" class="ea-link">Methodology Changelog</a>.
+      </p>
+    </section>
+
+    <section class="ea-section" data-track-sec="contact_channels">
+      <div class="ea-grid-3">
+        <div class="ea-card">
+          <span class="ea-eyebrow">01 · SPEC CORRECTION</span>
+          <h2>Report a Millimeter Update</h2>
+          <p>
+            Include the model slug, the updated dimension (seat min/max, depth, lift ceiling, or frame-only basis), and a link to the official manufacturer PDF or CAD sheet.
+          </p>
+          <a
+            href={`mailto:${correctionsEmail}?subject=Spec%20Correction%20—%20ErgoAtlas`}
+            class="ea-btn-primary"
+          >
+            Email {correctionsEmail} →
+          </a>
+        </div>
+
+        <div class="ea-card">
+          <span class="ea-eyebrow">02 · NEW HARDWARE REQUEST</span>
+          <h2>Request a Chair or Desk</h2>
+          <p>
+            Need a regional German, French, Japanese, or North American chair/desk added to our BIFMA G1-2013 fit scorer? Send the exact model name and region.
+          </p>
+          <a
+            href={`mailto:${correctionsEmail}?subject=Model%20Request%20—%20ErgoAtlas`}
+            class="ea-btn-ghost"
+          >
+            Request Model Addition →
+          </a>
+        </div>
+
+        <div class="ea-card">
+          <span class="ea-eyebrow">03 · PRIVACY &amp; LEGAL</span>
+          <h2>Data &amp; Compliance Inquiries</h2>
+          <p>
+            For GDPR/CCPA data requests, press citations, or CC BY 4.0 / embed licensing questions, write directly to our compliance address with a clear subject line.
+          </p>
+          <a
+            href={`mailto:${SITE.email}?subject=Compliance%20Inquiry%20—%20ErgoAtlas`}
+            class="ea-btn-ghost"
+          >
+            Email {SITE.email} →
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <section class="ea-section" id="corrections" data-track-sec="contact_sla">
+      <div class="ea-section-head">
+        <div>
+          <span class="ea-eyebrow">VERIFICATION PROTOCOL · RESPONSE BENCHMARKS</span>
+          <h2 class="ea-h2">Spec Audit &amp; Corrections SLA</h2>
+        </div>
+        <a href="/about/#changelog" class="ea-inline-link">View Public Changelog →</a>
+      </div>
+      <p class="ea-sla-intro">
+        Submitted discrepancies sent to <a href={`mailto:${correctionsEmail}`} class="ea-email-link">{correctionsEmail}</a> are cross-checked against primary manufacturer CAD PDFs, regional voltage datasheets, and ANSI/BIFMA G1-2013 norms. Confirmed updates ship across the live studio, model sheets, and CC BY 4.0 CSV/JSON exports with a dated entry in <a href="/about/#changelog" class="ea-link">/about/#changelog</a>.
+      </p>
+      <div class="ea-table-wrap">
+        <table class="ea-table">
+          <thead>
+            <tr>
+              <th>Request Type</th>
+              <th>Verification SLA</th>
+              <th>Primary Source Checked</th>
+              <th>Published Output</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Cylinder or Lift Range Revision</td>
+              <td>2–3 business days</td>
+              <td>Manufacturer CAD PDF / BIFMA G1 sheet</td>
+              <td>36 calibrated models + Changelog entry</td>
+            </tr>
+            <tr>
+              <td>Regional SKU Delta (DE / FR / JP)</td>
+              <td>3–5 business days</td>
+              <td>EU 230V / JP 100V regional spec sheet</td>
+              <td>4 localized hubs (EN · DE · FR · JP)</td>
+            </tr>
+            <tr>
+              <td>New Chair or Desk Addition</td>
+              <td>5–7 business days</td>
+              <td>Published seat height, depth, load &amp; travel</td>
+              <td>145–208 cm BIFMA matrix + CSV/JSON</td>
+            </tr>
+            <tr>
+              <td>Privacy / GDPR / Embed Inquiry</td>
+              <td>Within 48 hours</td>
+              <td>Direct editorial &amp; compliance desk audit</td>
+              <td>All ergoatlas.com routes &amp; <code>?embed=1</code></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <ul class="ea-checklist">
+        <li>Include the exact model slug from our <a href="/gear/">36-model hardware directory</a> or <a href="/benchmarks/">2026 BIFMA benchmark dataset</a>.</li>
+        <li>Cite millimeter travel figures (for example, <code>60.0–125.0 cm</code> frame-only desk lift or <code>40.6–52.1 cm</code> seat pan range) rather than rounded marketing inches.</li>
+        <li>Note whether your measurement uses a low-range cylinder, tall cylinder, 25 mm desktop thickness, plush carpet, or 60 mm casters.</li>
+        <li>Need immediate height math before writing in? Run your stature through the <a href="/#studio">1:1 Biomechanical Studio</a> or inspect <a href="/about/#changelog">past specification revisions</a>.</li>
+      </ul>
+    </section>
+  </article>
+</BaseLayout>
+
+<style>
+  .ea-shell { max-width: 68rem; margin: 0 auto; padding: 2.5rem 1.25rem 4.5rem; color: var(--ink); font-family: var(--font-sans); }
+  .ea-section { padding-bottom: 2.5rem; margin-bottom: 2.5rem; border-bottom: 1px solid var(--hairline, var(--border)); }
+  .ea-section:last-child { border-bottom: none; margin-bottom: 0; padding-bottom: 0; }
+  .ea-eyebrow-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; margin-bottom: 0.5rem; }
+  .ea-eyebrow-row .ea-eyebrow { margin-bottom: 0; }
+  .ea-verified-stamp { font-family: var(--font-mono); font-size: 0.66rem; letter-spacing: 0.08em; text-transform: uppercase; padding: 0.2rem 0.55rem; border: 1px solid var(--hairline, var(--border)); background: var(--bg-stage, var(--surface)); color: var(--ink-2, var(--muted)); }
+  .ea-eyebrow { display: block; font-family: var(--font-mono); font-size: 0.68rem; letter-spacing: 0.13em; text-transform: uppercase; color: var(--ink-3, var(--muted)); margin-bottom: 0.5rem; }
+  .ea-h1 { font-family: var(--font-serif, 'Instrument Serif', Georgia, serif); font-size: clamp(2rem, 4vw, 3.1rem); line-height: 1.08; font-weight: 400; letter-spacing: -0.02em; margin: 0 0 1rem; }
+  .ea-h2 { font-family: var(--font-serif, 'Instrument Serif', Georgia, serif); font-size: clamp(1.5rem, 2.6vw, 2.1rem); line-height: 1.15; font-weight: 400; margin: 0 0 1rem; color: var(--ink); }
+  .ea-lead { max-width: 52rem; font-size: 1rem; line-height: 1.65; color: var(--ink-2, var(--muted)); margin: 0; }
+  .ea-sla-intro { max-width: 52rem; font-size: 0.92rem; line-height: 1.65; color: var(--ink-2, var(--muted)); margin: 0 0 1.2rem; }
+  .ea-section-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 0.75rem; }
+  .ea-inline-link { font-family: var(--font-mono); font-size: 0.75rem; color: var(--accent); text-decoration: none; margin-bottom: 1rem; }
+  .ea-inline-link:hover { text-decoration: underline; }
+  .ea-email-link { color: var(--accent); font-family: var(--font-mono); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
+  .ea-link { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
+  .ea-grid-3 { display: grid; grid-template-columns: repeat(1, minmax(0, 1fr)); gap: 1rem; }
+  @media (min-width: 768px) { .ea-grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  .ea-card { background: var(--bg-stage, var(--surface)); border: 1px solid var(--hairline, var(--border)); padding: 1.35rem; display: flex; flex-direction: column; gap: 0.7rem; }
+  .ea-card h2 { font-family: var(--font-serif, 'Instrument Serif', Georgia, serif); font-size: 1.45rem; font-weight: 400; margin: 0; color: var(--ink); }
+  .ea-card p { font-size: 0.88rem; line-height: 1.6; color: var(--ink-2, var(--muted)); margin: 0; flex: 1; }
+  .ea-table-wrap { overflow-x: auto; border: 1px solid var(--hairline, var(--border)); margin-bottom: 1.25rem; }
+  .ea-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; text-align: left; }
+  .ea-table th, .ea-table td { padding: 0.75rem 0.9rem; border-bottom: 1px solid var(--hairline, var(--border)); color: var(--ink-2, var(--muted)); }
+  .ea-table th { font-family: var(--font-mono); font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--ink-3, var(--muted)); background: var(--bg-stage, var(--surface)); }
+  .ea-table td:first-child { color: var(--ink); font-weight: 500; }
+  .ea-checklist { margin: 0; padding-left: 1.2rem; display: grid; gap: 0.55rem; font-size: 0.88rem; line-height: 1.6; color: var(--ink-2, var(--muted)); }
+  .ea-checklist a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
+  .ea-btn-primary { display: inline-flex; justify-content: center; padding: 0.65rem 1rem; background: var(--accent-btn, #A84422); color: var(--accent-btn-ink, #ffffff); font-size: 0.82rem; font-weight: 600; text-decoration: none; }
+  :global(html[data-theme='noir']) .ea-btn-primary,
+  :global(html[data-theme='dark']) .ea-btn-primary { background: #D96B43; color: #0E0E0D; }
+  .ea-btn-primary:hover { filter: brightness(0.92); }
+  .ea-btn-ghost { display: inline-flex; justify-content: center; padding: 0.65rem 1rem; border: 1px solid var(--hairline, var(--border)); color: var(--ink); font-family: var(--font-mono); font-size: 0.75rem; text-decoration: none; }
+  .ea-btn-ghost:hover { border-color: var(--accent); }
+</style>

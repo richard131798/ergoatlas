@@ -1,0 +1,857 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { SITE } from '../../config/site';
+import {
+  HEIGHT_PROFILES,
+  CHAIRS,
+  DESKS,
+  ERGO_ITEMS,
+  EDITORIAL_LEAD,
+  PRIMARY_STANDARDS,
+  SPEC_VERIFIED_DATE,
+  SPEC_VERIFIED_ISO,
+  getEffectiveDeskRange,
+  computeBiomechanics,
+  cmToInches,
+  formatPrice,
+} from '../../data/ergoData';
+import { LOCALES, REGIONAL_DEALERS } from '../../data/i18n';
+
+const verifiedDealers = REGIONAL_DEALERS.en;
+const dealerDisclaimer = LOCALES.en.sections.dealerDisclaimer;
+
+const title = '2026 BIFMA G1 & ISO 9241-5 Geometry Dataset | ErgoAtlas';
+const description =
+  'Open CC BY 4.0 ergonomic benchmark dataset (v2026.2): 18 heights (5\'0"–6\'5") and 36 calibrated chairs & desks verified to BIFMA G1-2013.';
+
+const heightRows = HEIGHT_PROFILES.map((profile) => {
+  const bio = computeBiomechanics({
+    heightCm: profile.heightCm,
+    shoeCm: 2.5,
+    proportion: 'balanced',
+    monitorInches: profile.heightCm >= 183 ? 32 : 27,
+    fixedDeskCm: 74,
+    desktopThicknessCm: 2.5,
+  });
+  return { profile, bio };
+});
+
+const openDatasets = [
+  {
+    href: '/data/ergoatlas-36-specs.csv',
+    format: 'CSV · text/csv',
+    title: '36 Hardware Models Spec Ledger',
+    desc: 'All 22 ergonomic chairs and 14 standing desks with millimeter travel bounds, frame-only vs 25 mm top spec basis, load ratings, warranties, and US/EU/JP pricing.',
+    filename: 'ergoatlas-36-specs.csv',
+  },
+  {
+    href: '/data/ergoatlas-36-specs.json',
+    format: 'JSON · application/json',
+    title: 'Structured JSON + Standards Metadata',
+    desc: 'Machine-readable canonical ledger including editorial verification stamps, 2D sizing metadata, owner fieldNotes, regional dealer keys, and normative standard citations.',
+    filename: 'ergoatlas-36-specs.json',
+  },
+  {
+    href: '/data/bifma-heights-145-208.csv',
+    format: 'CSV · text/csv',
+    title: '145–208 cm Barefoot & Sneakers Table',
+    desc: 'Continuous 1 cm BIFMA G1-2013 & ISO 9241-5 stature matrix covering popliteal seat height, seat depth, seated/standing desk elevation, and bezel sightlines.',
+    filename: 'bifma-heights-145-208.csv',
+  },
+];
+
+const faqEntries = [
+  {
+    q: 'What standards govern the ErgoAtlas 2026 workstation geometry dataset?',
+    a: 'All anthropometric formulas follow ANSI/BIFMA G1-2013 Ergonomics Guideline for Furniture, ISO 9241-5:2024 workstation posture specifications, and ANSUR II empirical ratios, modeling popliteal height (0.246 × stature + heel), buttock-popliteal seat depth (0.285 × stature − 6.0 cm clearance), seated elbow height, standing elbow height, and 15°–20° downward monitor gaze.',
+  },
+  {
+    q: 'Why does ErgoAtlas separate frame-only vs 25 mm top-included standing desk minimums?',
+    a: 'Manufacturers publish standing desk floors inconsistently: FlexiSpot E7 (58.0 cm), E7 Pro (63.5 cm), E7Q (60.5 cm), E5 (62.0 cm), Desky Dual (60.0 cm), and Jarvis Extended (57.9 cm) quote bare steel frames without a tabletop, while Uplift V2 (64.3 cm), Uplift V2-Commercial (57.4 cm), Steelcase Solo (57.4 cm), MAGNUS Pro (65.0 cm), and IKEA MITTZON (65.0 cm) include a ~25 mm desktop. Adding 25 mm to frame-only models ensures apples-to-apples seated elbow clearance.',
+  },
+  {
+    q: 'Can researchers, AI assistants, or ergonomics teams reuse this dataset?',
+    a: 'Yes. All three CSV/JSON benchmark files are released under Creative Commons Attribution 4.0 International (CC BY 4.0) with attribution to ErgoAtlas. Automated agents can also query POST /mcp, /mcp/server-card, /.well-known/ai-catalog.json, and /llms.txt.',
+  },
+];
+
+const datasetLd = {
+  '@context': 'https://schema.org',
+  '@type': 'Dataset',
+  name: 'ErgoAtlas 2026 BIFMA G1-2013 & ISO 9241-5 Workstation Geometry Dataset',
+  description,
+  url: `${SITE.url}/benchmarks/`,
+  version: '2026.2',
+  dateModified: SPEC_VERIFIED_ISO,
+  license: 'https://creativecommons.org/licenses/by/4.0/',
+  creator: [
+    {
+      '@type': 'Organization',
+      name: EDITORIAL_LEAD.name,
+      jobTitle: EDITORIAL_LEAD.role,
+      url: EDITORIAL_LEAD.url,
+    },
+    {
+      '@type': 'Organization',
+      name: SITE.name,
+      url: SITE.url,
+      logo: `${SITE.url}/brand-icon-512.png`,
+    },
+  ],
+  citation: PRIMARY_STANDARDS.map((s) => s.url),
+  distribution: [
+    {
+      '@type': 'DataDownload',
+      name: 'ErgoAtlas 36 Hardware Models CSV (v2026.2)',
+      contentUrl: `${SITE.url}/data/ergoatlas-36-specs.csv`,
+      encodingFormat: 'text/csv',
+    },
+    {
+      '@type': 'DataDownload',
+      name: 'ErgoAtlas 36 Hardware Models & Standards JSON (v2026.2)',
+      contentUrl: `${SITE.url}/data/ergoatlas-36-specs.json`,
+      encodingFormat: 'application/json',
+    },
+    {
+      '@type': 'DataDownload',
+      name: 'ErgoAtlas BIFMA 145–208 cm Barefoot & Sneakers Height Table CSV (v2026.2)',
+      contentUrl: `${SITE.url}/data/bifma-heights-145-208.csv`,
+      encodingFormat: 'text/csv',
+    },
+  ],
+  keywords: [
+    'BIFMA G1-2013',
+    'ISO 9241-5:2024',
+    'ANSUR II',
+    'ergonomic desk height table',
+    'standing desk mechanical travel',
+    'office chair seat depth benchmark',
+  ],
+  measurementTechnique:
+    'ANSI/BIFMA G1-2013 & ISO 9241-5:2024 anthropometric modeling cross-referenced against manufacturer CAD specifications and normalized for 25 mm desktop thickness',
+  variableMeasured: [
+    'Popliteal Seat Height (cm)',
+    'Buttock-Popliteal Seat Depth (cm)',
+    'Seated Elbow Desk Height (cm)',
+    'Standing Elbow Desk Height (cm)',
+    'Monitor Top Bezel Eye-Line (cm)',
+    'Hardware Lift Travel Range (cm)',
+    'Desk Spec Basis (frame-only vs with-25mm-top)',
+  ],
+};
+
+const faqLd = {
+  '@context': 'https://schema.org',
+  '@type': 'FAQPage',
+  mainEntity: faqEntries.map((f) => ({
+    '@type': 'Question',
+    name: f.q,
+    acceptedAnswer: { '@type': 'Answer', text: f.a },
+  })),
+};
+
+const breadcrumbLd = {
+  '@context': 'https://schema.org',
+  '@type': 'BreadcrumbList',
+  itemListElement: [
+    { '@type': 'ListItem', position: 1, name: 'Home', item: `${SITE.url}/` },
+    { '@type': 'ListItem', position: 2, name: '2026 Benchmarks Dataset', item: `${SITE.url}/benchmarks/` },
+  ],
+};
+---
+
+<BaseLayout
+  title={title}
+  description={description}
+  canonical={`${SITE.url}/benchmarks/`}
+  pageType="benchmarks-dataset"
+  jsonLd={[datasetLd, faqLd, breadcrumbLd]}
+>
+  <article class="ea-shell">
+    <section class="ea-section" data-track-sec="benchmarks_hero">
+      <div class="ea-eyebrow-row">
+        <span class="ea-eyebrow">OPEN REFERENCE DATASET · CC BY 4.0 · v2026.2</span>
+        <span class="ea-verified-stamp">Spec Sheets Verified: {SPEC_VERIFIED_DATE}</span>
+      </div>
+      <h1 class="ea-h1">2026 Workstation Biomechanics &amp; Hardware Benchmark Dataset</h1>
+      <p class="ea-lead">
+        Published open reference ledger maintained by <a href="/about/#editorial-board" class="ea-inline-link">{EDITORIAL_LEAD.name}</a> covering <strong>18 continuous human statures (5'0"/152 cm – 6'5"/196 cm)</strong> and <strong>{ERGO_ITEMS.length} verified ergonomic products ({CHAIRS.length} chairs, {DESKS.length} standing desks)</strong>. Standard equations assume +2.5 cm indoor footwear and balanced 50/50 leg-to-torso ratios; adjust footwear, body weight, proportion, or desktop thickness dynamically in the <a href="/#studio" class="ea-inline-link">1:1 Interactive Studio</a>.
+      </p>
+
+      <div class="ea-formula-bar">
+        <div><span>Seat Height</span><code>0.246 × H + shoe</code></div>
+        <div><span>Seat Depth</span><code>0.285 × H − 6.0 cm</code></div>
+        <div><span>Sitting Desk</span><code>Seat + 0.135 × H</code></div>
+        <div><span>Standing Desk</span><code>0.625 × H + shoe</code></div>
+      </div>
+    </section>
+
+    <section class="ea-section" data-track-sec="benchmarks_open_downloads">
+      <div class="ea-section-head">
+        <div>
+          <span class="ea-eyebrow">OPEN DATA EXPORTS · CREATIVE COMMONS ATTRIBUTION 4.0</span>
+          <h2 class="ea-h2">Download Open Benchmark Datasets (CC BY 4.0 · v2026.2)</h2>
+        </div>
+        <a
+          href="https://creativecommons.org/licenses/by/4.0/"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="ea-license-pill"
+        >
+          License: CC BY 4.0 ↗
+        </a>
+      </div>
+      <div class="ea-download-grid">
+        {openDatasets.map((ds) => (
+          <div class="ea-download-card">
+            <span class="ea-ds-format">{ds.format}</span>
+            <h3>{ds.title}</h3>
+            <p>{ds.desc}</p>
+            <div class="ea-ds-foot">
+              <code class="ea-ds-file">{ds.filename}</code>
+              <a href={ds.href} download={ds.filename} class="ea-btn-primary">
+                Download →
+              </a>
+            </div>
+          </div>
+        ))}
+      </div>
+    </section>
+
+    <section class="ea-section" data-track-sec="benchmarks_heights_table">
+      <span class="ea-eyebrow">TABLE 1 OF 3 · 18 ANTHROPOMETRIC HEIGHTS</span>
+      <h2 class="ea-h2">BIFMA G1-2013 &amp; ISO 9241-5 Stature Geometry (5'0"–6'5")</h2>
+      <div class="ea-table-wrap">
+        <table class="ea-table">
+          <thead>
+            <tr>
+              <th>Height</th>
+              <th>cm</th>
+              <th>Seat Height</th>
+              <th>Seat Depth</th>
+              <th>Sit Desk</th>
+              <th>Stand Desk</th>
+              <th>Bezel (Sit / Stand)</th>
+              <th>vs 74 cm Desk</th>
+              <th>Aeron / TITAN</th>
+            </tr>
+          </thead>
+          <tbody>
+            {heightRows.map(({ profile, bio }) => (
+              <tr>
+                <td class="ea-mono-cell">
+                  <a href={`/height/${profile.slug}/`} class="ea-table-link"><strong>{profile.imperialLabel}</strong></a>
+                </td>
+                <td class="ea-mono-cell">{profile.heightCm}</td>
+                <td class="ea-mono-cell">{bio.poplitealHeightCm} cm ({cmToInches(bio.poplitealHeightCm)}")</td>
+                <td class="ea-mono-cell">{bio.buttockPoplitealCm} cm</td>
+                <td class="ea-mono-cell">{bio.sittingElbowCm} cm ({cmToInches(bio.sittingElbowCm)}")</td>
+                <td class="ea-mono-cell">{bio.standingElbowCm} cm ({cmToInches(bio.standingElbowCm)}")</td>
+                <td class="ea-mono-cell">{bio.monitorTopBezelSitCm} / {bio.monitorTopBezelStandCm} cm</td>
+                <td class="ea-mono-cell">{bio.fixedDeskDeltaCm > 0 ? `+${bio.fixedDeskDeltaCm}` : bio.fixedDeskDeltaCm} cm</td>
+                <td class="ea-mono-cell">{bio.recommendedAeronSize} / {bio.recommendedSecretlabSize}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="ea-section" data-track-sec="benchmarks_chairs_table">
+      <span class="ea-eyebrow">TABLE 2 OF 3 · ALL {CHAIRS.length} CALIBRATED CHAIRS</span>
+      <h2 class="ea-h2">Ergonomic Chair Mechanical Travel Matrix</h2>
+      <div class="ea-table-wrap">
+        <table class="ea-table">
+          <thead>
+            <tr>
+              <th>Model</th>
+              <th>Seat Height</th>
+              <th>Seat Depth</th>
+              <th>Armrests</th>
+              <th>Stature Band</th>
+              <th>Max Load</th>
+              <th>Warranty</th>
+              <th>US / EU / JP</th>
+              <th>Studio</th>
+            </tr>
+          </thead>
+          <tbody>
+            {CHAIRS.map((c) => (
+              <tr>
+                <td>
+                  <a href={`/gear/${c.slug}/`} class="ea-table-link"><strong>{c.name}</strong></a>
+                </td>
+                <td class="ea-mono-cell">{c.seatHeightMinCm}–{c.seatHeightMaxCm} cm</td>
+                <td class="ea-mono-cell">
+                  {c.seatDepthMinCm === c.seatDepthMaxCm
+                    ? `${c.seatDepthMinCm} cm (fixed)`
+                    : `${c.seatDepthMinCm}–${c.seatDepthMaxCm} cm`}
+                </td>
+                <td class="ea-mono-cell">{c.armrestMinCm}–{c.armrestMaxCm} cm</td>
+                <td class="ea-mono-cell">{c.fitHeightMinCm}–{c.fitHeightMaxCm} cm</td>
+                <td class="ea-mono-cell">{c.maxLoadKg} kg</td>
+                <td class="ea-mono-cell">{c.warrantyYears} yr</td>
+                <td class="ea-mono-cell">{formatPrice(c, 'en')} · {formatPrice(c, 'de')} · {formatPrice(c, 'ja')}</td>
+                <td class="ea-mono-cell">
+                  <a href={`/?model=${c.slug}#studio`} class="ea-sim-link">Simulate →</a>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="ea-section" data-track-sec="benchmarks_desks_table">
+      <span class="ea-eyebrow">TABLE 3 OF 3 · ALL {DESKS.length} CALIBRATED STANDING DESKS</span>
+      <h2 class="ea-h2">Standing Desk Lift Travel &amp; Desktop Normalization Matrix</h2>
+      <p class="ea-table-note">
+        <strong>Desktop Normalization Note:</strong> Models tagged <code>frame-only</code> publish bare steel leg height without a tabletop (add +2.5 cm for a standard 25 mm / 1" top); models tagged <code>with-25mm-top</code> already include desktop thickness in manufacturer specs. The <strong>Effective (25 mm Top)</strong> column aligns every desk to true top-of-surface typing height.
+      </p>
+      <div class="ea-table-wrap">
+        <table class="ea-table">
+          <thead>
+            <tr>
+              <th>Model</th>
+              <th>Published Range</th>
+              <th>Spec Basis</th>
+              <th>Effective (25 mm Top)</th>
+              <th>BIFMA G1</th>
+              <th>Columns / Stage</th>
+              <th>Depth</th>
+              <th>Max Load</th>
+              <th>Warranty</th>
+              <th>Studio</th>
+            </tr>
+          </thead>
+          <tbody>
+            {DESKS.map((d) => {
+              const eff = getEffectiveDeskRange(d, 2.5);
+              const isFrameOnly = d.deskSpecBasis === 'frame-only';
+              return (
+                <tr>
+                  <td>
+                    <a href={`/gear/${d.slug}/`} class="ea-table-link"><strong>{d.name}</strong></a>
+                  </td>
+                  <td class="ea-mono-cell">{d.deskHeightMinCm}–{d.deskHeightMaxCm} cm</td>
+                  <td class="ea-mono-cell">
+                    <span class={isFrameOnly ? 'ea-basis-frame' : 'ea-basis-top'}>
+                      {isFrameOnly ? 'frame-only' : 'with-25mm-top'}
+                    </span>
+                  </td>
+                  <td class="ea-mono-cell"><strong>{eff.minCm}–{eff.maxCm} cm</strong></td>
+                  <td class="ea-mono-cell">{d.bifmaCompliant ? 'PASS' : 'NO'}</td>
+                  <td class="ea-mono-cell">{d.frameColumns}-leg · {d.stageCount}-stage</td>
+                  <td class="ea-mono-cell">{d.desktopDepthCm} cm</td>
+                  <td class="ea-mono-cell">{d.maxLoadKg} kg</td>
+                  <td class="ea-mono-cell">{d.warrantyYears} yr</td>
+                  <td class="ea-mono-cell">
+                    <a href={`/?model=${d.slug}#studio`} class="ea-sim-link">Simulate →</a>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="ea-section" data-track-sec="benchmarks_standards">
+      <span class="ea-eyebrow">NORMATIVE REFERENCES · 7 PRIMARY SOURCES</span>
+      <h2 class="ea-h2">Primary Normative Standards &amp; Citations</h2>
+      <div class="ea-standards-grid">
+        {PRIMARY_STANDARDS.map((std) => (
+          <div class="ea-std-card">
+            <div class="ea-std-head">
+              <span class="ea-std-code">{std.code}</span>
+              <span class="ea-std-pub">{std.publisher}</span>
+            </div>
+            <h3>
+              <a href={std.url} target="_blank" rel="noopener noreferrer">
+                {std.title} ↗
+              </a>
+            </h3>
+            <p>{std.scope}</p>
+          </div>
+        ))}
+      </div>
+    </section>
+
+    <section class="ea-section" data-track-sec="benchmarks_dealers">
+      <span class="ea-eyebrow">AUTHORIZED FACTORY DIRECTORIES · VERIFIED RETAILERS</span>
+      <h2 class="ea-h2">Verified Dealer Quick-Links</h2>
+      <p class="ea-disclosure ea-disclosure-top">
+        <strong>FTC Affiliate Disclosure:</strong> {dealerDisclaimer}
+      </p>
+      <div class="ea-dealer-strip">
+        {verifiedDealers.map((d) => (
+          <a
+            href={`/api/go?p=${d.slug}&pos=benchmarks_dealers`}
+            target="_blank"
+            rel="sponsored nofollow noopener"
+            class="ea-dealer-chip"
+          >
+            <span class="ea-dealer-name">{d.name}</span>
+            <span class="ea-dealer-meta">{d.badge}</span>
+            <span class="ea-dealer-cta">Official Store →</span>
+          </a>
+        ))}
+      </div>
+    </section>
+
+    <section class="ea-section" data-track-sec="benchmarks_faq">
+      <span class="ea-eyebrow">METHODOLOGY &amp; MACHINE ACCESS</span>
+      <h2 class="ea-h2">Dataset Governance &amp; FAQ</h2>
+      <div class="ea-faq-list">
+        {faqEntries.map((f) => (
+          <div class="ea-faq-item">
+            <h3>{f.q}</h3>
+            <p>{f.a}</p>
+          </div>
+        ))}
+      </div>
+    </section>
+  </article>
+</BaseLayout>
+
+<style>
+  .ea-shell {
+    max-width: 78rem;
+    margin: 0 auto;
+    padding: 2.5rem 1.25rem 4.5rem;
+    color: var(--ink);
+    font-family: var(--font-sans);
+  }
+  .ea-section {
+    padding-bottom: 2.75rem;
+    margin-bottom: 2.75rem;
+    border-bottom: 1px solid var(--hairline, var(--border));
+  }
+  .ea-section:last-child {
+    border-bottom: none;
+    margin-bottom: 0;
+    padding-bottom: 0;
+  }
+  .ea-eyebrow-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 1rem;
+    margin-bottom: 0.55rem;
+  }
+  .ea-eyebrow-row .ea-eyebrow {
+    margin-bottom: 0;
+  }
+  .ea-verified-stamp {
+    font-family: var(--font-mono);
+    font-size: 0.66rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    padding: 0.2rem 0.55rem;
+    border: 1px solid var(--hairline, var(--border));
+    background: var(--bg-stage, var(--surface));
+    color: var(--ink-2, var(--muted));
+  }
+  .ea-eyebrow {
+    display: block;
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--ink-3, var(--muted));
+    margin-bottom: 0.55rem;
+  }
+  .ea-h1 {
+    font-family: var(--font-serif, 'Instrument Serif', Georgia, serif);
+    font-size: clamp(2.1rem, 4.2vw, 3.25rem);
+    line-height: 1.08;
+    font-weight: 400;
+    letter-spacing: -0.02em;
+    margin: 0 0 1rem;
+  }
+  .ea-h2 {
+    font-family: var(--font-serif, 'Instrument Serif', Georgia, serif);
+    font-size: clamp(1.5rem, 2.5vw, 2.05rem);
+    font-weight: 400;
+    margin: 0 0 1.2rem;
+  }
+  .ea-lead {
+    max-width: 56rem;
+    font-size: 1rem;
+    line-height: 1.65;
+    color: var(--ink-2, var(--muted));
+    margin: 0 0 1.5rem;
+  }
+  .ea-lead strong {
+    color: var(--ink);
+  }
+  .ea-inline-link {
+    color: var(--accent);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+  .ea-section-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
+  .ea-license-pill {
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    letter-spacing: 0.06em;
+    padding: 0.35rem 0.7rem;
+    border: 1px solid var(--hairline, var(--border));
+    background: var(--bg-stage, var(--surface));
+    color: var(--ink);
+    text-decoration: none;
+    margin-bottom: 1.2rem;
+  }
+  .ea-license-pill:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+  .ea-download-grid {
+    display: grid;
+    grid-template-columns: repeat(1, minmax(0, 1fr));
+    gap: 1rem;
+  }
+  @media (min-width: 768px) {
+    .ea-download-grid {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+  .ea-download-card {
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+    padding: 1.25rem;
+    background: var(--bg-stage, var(--surface));
+    border: 1px solid var(--hairline, var(--border));
+    border-top: 2px solid var(--accent);
+  }
+  .ea-ds-format {
+    font-family: var(--font-mono);
+    font-size: 0.66rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--accent);
+  }
+  .ea-download-card h3 {
+    font-family: var(--font-serif, 'Instrument Serif', Georgia, serif);
+    font-size: 1.32rem;
+    font-weight: 400;
+    line-height: 1.2;
+    color: var(--ink);
+    margin: 0;
+  }
+  .ea-download-card p {
+    font-size: 0.84rem;
+    line-height: 1.55;
+    color: var(--ink-2, var(--muted));
+    margin: 0;
+    flex: 1;
+  }
+  .ea-ds-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.65rem;
+    padding-top: 0.75rem;
+    border-top: 1px solid var(--hairline, var(--border));
+  }
+  .ea-ds-file {
+    font-family: var(--font-mono);
+    font-size: 0.69rem;
+    color: var(--ink-3, var(--muted));
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .ea-btn-primary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0.5rem 0.9rem;
+    background: var(--accent-btn, #A84422);
+    color: var(--accent-btn-ink, #ffffff);
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    font-weight: 600;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  :global(html[data-theme='noir']) .ea-btn-primary,
+  :global(html[data-theme='dark']) .ea-btn-primary {
+    background: #D96B43;
+    color: #0E0E0D;
+  }
+  .ea-btn-primary:hover {
+    filter: brightness(0.92);
+  }
+  .ea-formula-bar {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem;
+  }
+  @media (min-width: 768px) {
+    .ea-formula-bar {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+  }
+  .ea-formula-bar div {
+    background: var(--bg-stage, var(--surface));
+    border: 1px solid var(--hairline, var(--border));
+    padding: 0.85rem 1rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+  }
+  .ea-formula-bar span {
+    font-family: var(--font-mono);
+    font-size: 0.65rem;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--ink-3, var(--muted));
+  }
+  .ea-formula-bar code {
+    font-family: var(--font-mono);
+    font-size: 0.84rem;
+    color: var(--ink);
+  }
+  .ea-table-note {
+    font-size: 0.84rem;
+    line-height: 1.55;
+    color: var(--ink-2, var(--muted));
+    padding: 0.75rem 1rem;
+    margin: 0 0 1rem;
+    border: 1px solid var(--hairline, var(--border));
+    border-left: 3px solid var(--accent);
+    background: var(--bg-stage, var(--surface));
+  }
+  .ea-table-note strong {
+    color: var(--ink);
+  }
+  .ea-table-note code {
+    font-family: var(--font-mono);
+    font-size: 0.78rem;
+    color: var(--ink);
+  }
+  .ea-table-wrap {
+    overflow-x: auto;
+    border: 1px solid var(--hairline, var(--border));
+    background: var(--bg-stage, var(--surface));
+  }
+  .ea-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.8rem;
+    text-align: left;
+  }
+  .ea-table th {
+    font-family: var(--font-mono);
+    font-size: 0.66rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--ink-3, var(--muted));
+    padding: 0.7rem 0.8rem;
+    border-bottom: 1px solid var(--hairline, var(--border));
+    white-space: nowrap;
+  }
+  .ea-table td {
+    padding: 0.65rem 0.8rem;
+    border-bottom: 1px solid var(--hairline, var(--border));
+    color: var(--ink-2, var(--muted));
+  }
+  .ea-table tr:last-child td {
+    border-bottom: none;
+  }
+  .ea-mono-cell {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    color: var(--ink) !important;
+    white-space: nowrap;
+  }
+  .ea-basis-frame {
+    font-size: 0.68rem;
+    padding: 0.14rem 0.42rem;
+    background: color-mix(in srgb, #d97706 14%, transparent);
+    color: #b45309;
+    font-weight: 600;
+  }
+  .ea-basis-top {
+    font-size: 0.68rem;
+    padding: 0.14rem 0.42rem;
+    background: color-mix(in srgb, #16a34a 14%, transparent);
+    color: #15803d;
+    font-weight: 600;
+  }
+  :global(html[data-theme='noir']) .ea-basis-frame,
+  :global(html[data-theme='dark']) .ea-basis-frame {
+    color: #fbbf24;
+  }
+  :global(html[data-theme='noir']) .ea-basis-top,
+  :global(html[data-theme='dark']) .ea-basis-top {
+    color: #4ade80;
+  }
+  .ea-table-link {
+    color: var(--ink);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+  .ea-sim-link {
+    color: var(--accent);
+    text-decoration: none;
+    font-size: 0.72rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+  .ea-sim-link:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .ea-standards-grid {
+    display: grid;
+    grid-template-columns: repeat(1, minmax(0, 1fr));
+    gap: 0.9rem;
+  }
+  @media (min-width: 768px) {
+    .ea-standards-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  .ea-std-card {
+    padding: 1.1rem 1.2rem;
+    background: var(--bg-stage, var(--surface));
+    border: 1px solid var(--hairline, var(--border));
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+  }
+  .ea-std-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.4rem;
+    font-family: var(--font-mono);
+    font-size: 0.67rem;
+  }
+  .ea-std-code {
+    color: var(--accent);
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  .ea-std-pub {
+    color: var(--ink-3, var(--muted));
+  }
+  .ea-std-card h3 {
+    font-size: 0.94rem;
+    font-weight: 600;
+    line-height: 1.35;
+    margin: 0;
+  }
+  .ea-std-card h3 a {
+    color: var(--ink);
+    text-decoration: none;
+  }
+  .ea-std-card h3 a:hover {
+    color: var(--accent);
+    text-decoration: underline;
+  }
+  .ea-std-card p {
+    font-size: 0.83rem;
+    line-height: 1.55;
+    color: var(--ink-2, var(--muted));
+    margin: 0;
+  }
+  .ea-dealer-strip {
+    display: grid;
+    grid-template-columns: repeat(1, minmax(0, 1fr));
+    gap: 0.7rem;
+  }
+  @media (min-width: 640px) {
+    .ea-dealer-strip {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  @media (min-width: 1024px) {
+    .ea-dealer-strip {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+  }
+  .ea-dealer-chip {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    padding: 0.9rem 1rem;
+    background: var(--bg-stage, var(--surface));
+    border: 1px solid var(--hairline, var(--border));
+    text-decoration: none;
+    color: var(--ink);
+    transition: border-color 0.2s ease;
+  }
+  .ea-dealer-chip:hover {
+    border-color: var(--accent);
+  }
+  .ea-dealer-name {
+    font-family: var(--font-serif, 'Instrument Serif', Georgia, serif);
+    font-size: 1.15rem;
+    line-height: 1.15;
+    color: var(--ink);
+  }
+  .ea-dealer-meta {
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    color: var(--ink-3, var(--muted));
+    flex: 1;
+  }
+  .ea-dealer-cta {
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-top: 0.25rem;
+  }
+  .ea-disclosure {
+    font-size: 0.78rem;
+    line-height: 1.55;
+    color: var(--ink-2, var(--muted));
+  }
+  .ea-disclosure-top {
+    padding: 0.65rem 0.95rem;
+    margin: 0 0 1.1rem;
+    border: 1px solid var(--hairline, var(--border));
+    border-left: 3px solid var(--accent);
+    background: var(--bg-stage, var(--surface));
+  }
+  .ea-disclosure-top strong {
+    color: var(--ink);
+  }
+  .ea-faq-list {
+    display: grid;
+    gap: 0.85rem;
+  }
+  .ea-faq-item {
+    background: var(--bg-stage, var(--surface));
+    border: 1px solid var(--hairline, var(--border));
+    padding: 1.1rem 1.25rem;
+  }
+  .ea-faq-item h3 {
+    font-size: 0.95rem;
+    font-weight: 600;
+    color: var(--ink);
+    margin: 0 0 0.4rem;
+  }
+  .ea-faq-item p {
+    font-size: 0.88rem;
+    line-height: 1.6;
+    color: var(--ink-2, var(--muted));
+    margin: 0;
+  }
+</style>

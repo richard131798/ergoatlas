@@ -1,0 +1,331 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { SITE } from '../config/site';
+import {
+  CHAIRS,
+  DESKS,
+  COMPARISONS,
+  HEIGHT_PROFILES,
+  EDITORIAL_LEAD,
+  PRIMARY_STANDARDS,
+  MEDICAL_DISCLAIMER,
+  SPEC_VERIFIED_DATE,
+  SPEC_VERIFIED_ISO,
+  CHANGELOG_ENTRIES,
+  PROPORTION_INVERSE_FACTOR,
+} from '../data/ergoData';
+
+const title = 'About, Editorial Board & BIFMA Methodology | ErgoAtlas';
+const description =
+  'How ErgoAtlas calibrates ANSI/BIFMA G1-2013 and ISO 9241-5 workstation geometry across 36 chairs and standing desks with transparent protocols.';
+
+const aboutLd = {
+  '@context': 'https://schema.org',
+  '@type': 'AboutPage',
+  name: title,
+  url: `${SITE.url}/about/`,
+  dateModified: SPEC_VERIFIED_ISO,
+  citation: PRIMARY_STANDARDS.map((s) => s.url),
+  mainEntity: {
+    '@type': 'Organization',
+    name: SITE.name,
+    url: SITE.url,
+    logo: `${SITE.url}/brand-icon-512.png`,
+    email: SITE.email,
+    description: SITE.description,
+    publishingPrinciples: `${SITE.url}/about/#methodology`,
+    correctionsPolicy: `${SITE.url}/contact/#corrections`,
+  },
+};
+
+const editorialLeadLd = {
+  '@context': 'https://schema.org',
+  '@type': 'Organization',
+  name: EDITORIAL_LEAD.name,
+  description: `${EDITORIAL_LEAD.role} — ${EDITORIAL_LEAD.bio}`,
+  url: EDITORIAL_LEAD.url,
+  parentOrganization: {
+    '@type': 'Organization',
+    name: SITE.name,
+    url: SITE.url,
+  },
+};
+
+const breadcrumbLd = {
+  '@context': 'https://schema.org',
+  '@type': 'BreadcrumbList',
+  itemListElement: [
+    { '@type': 'ListItem', position: 1, name: 'Home', item: `${SITE.url}/` },
+    { '@type': 'ListItem', position: 2, name: 'About & Methodology', item: `${SITE.url}/about/` },
+  ],
+};
+---
+
+<BaseLayout
+  title={title}
+  description={description}
+  canonical={`${SITE.url}/about/`}
+  pageType="about"
+  jsonLd={[aboutLd, editorialLeadLd, breadcrumbLd]}
+>
+  <article class="ea-shell">
+    <section class="ea-section" data-track-sec="about_hero">
+      <div class="ea-eyebrow-row">
+        <span class="ea-eyebrow">METHODOLOGY, CALIBRATION PROTOCOL &amp; EDITORIAL ACCOUNTABILITY</span>
+        <span class="ea-verified-stamp">Spec Sheets Verified: {SPEC_VERIFIED_DATE}</span>
+      </div>
+      <h1 class="ea-h1">About {SITE.name}</h1>
+      <p class="ea-lead">
+        {SITE.name} is an independent workstation biomechanics ledger built around ANSI/BIFMA G1-2013, ISO 9241-5:2024, and ANSUR II anthropometric equations. Instead of subjective comfort essays, we verify your stature, body mass, footwear heel, leg-to-torso ratio, and desktop thickness against the published millimeter travel envelopes of <strong>{CHAIRS.length} flagship chairs</strong> and <strong>{DESKS.length} standing desks</strong>.
+      </p>
+      <div class="ea-medical-box" role="note" aria-label="Ergonomic engineering reference disclaimer">
+        <span class="ea-eyebrow">ENGINEERING SCOPE NOTICE</span>
+        <p>{MEDICAL_DISCLAIMER}</p>
+      </div>
+    </section>
+
+    <section class="ea-section" id="editorial-board" data-track-sec="about_editorial_board">
+      <span class="ea-eyebrow">EDITORIAL ACCOUNTABILITY &amp; VERIFICATION OWNERSHIP</span>
+      <h2 class="ea-h2">Editorial Board &amp; Calibration Lead</h2>
+      <div class="ea-editor-card">
+        <div class="ea-editor-meta">
+          <span class="ea-editor-monogram" aria-hidden="true">EA</span>
+          <div>
+            <h3>{EDITORIAL_LEAD.name}</h3>
+            <p class="ea-editor-role">{EDITORIAL_LEAD.role} · {EDITORIAL_LEAD.org}</p>
+          </div>
+        </div>
+        <p class="ea-editor-bio">{EDITORIAL_LEAD.bio}</p>
+        <ul class="ea-scope-list">
+          <li><strong>Editorial Scope:</strong> Dimensional verification of manufacturer CAD drawings, BIFMA G1-2013 &amp; DIN EN 1335 compliance sheets, 2D height × weight load matrices, and desktop elevation normalization across US, DE, FR, and JP catalogs.</li>
+          <li><strong>Accountability &amp; Corrections:</strong> Every hardware spec revision is logged publicly in our <a href="#changelog" class="ea-link">Methodology Changelog</a> below and audited via our <a href="/contact/#corrections" class="ea-link">Spec Corrections SLA</a>.</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="ea-section" id="methodology" data-track-sec="about_methodology">
+      <span class="ea-eyebrow">PHYSICAL MEASUREMENT &amp; NORMALIZATION PROTOCOL</span>
+      <h2 class="ea-h2">How We Normalize Millimeter Hardware Specs</h2>
+      <p class="ea-section-intro">
+        Manufacturer product pages routinely mix unloaded cushion measurements, bare-frame desk floors, and 1D height marketing ranges. Before a model enters our canonical ledger, every measurement passes five physical normalization checks:
+      </p>
+      <div class="ea-protocol-grid">
+        <div class="ea-protocol-card">
+          <span class="ea-eyebrow">01 · LOADED SEAT REFERENCE</span>
+          <h3>75 kg Compressed Seat-Pan Baseline</h3>
+          <p>
+            Gas-lift minimum and maximum heights are calibrated against a 75 kg seated load baseline (typically 1.0–1.5 cm of foam or mesh deflection compared to unloaded floor-to-cushion tape readings).
+          </p>
+        </div>
+        <div class="ea-protocol-card">
+          <span class="ea-eyebrow">02 · DESKTOP ELEVATION NORMALIZATION</span>
+          <h3>25 mm (1.0") Desktop Thickness Separation</h3>
+          <p>
+            Bare steel <code>frame-only</code> specs (FlexiSpot E7/E7 Pro/E7Q/E5, Desky Dual 60.0 cm, Jarvis Extended) are explicitly separated from <code>with-25mm-top</code> specs (Uplift V2/V2-Commercial, Steelcase Solo, MAGNUS Pro, IKEA MITTZON) so seated typing planes compare apples-to-apples at true top-of-surface height.
+          </p>
+        </div>
+        <div class="ea-protocol-card">
+          <span class="ea-eyebrow">03 · FLOORING SURFACE DELTA</span>
+          <h3>Hard-Floor vs 1.0–1.5 cm Carpet Caster Sink</h3>
+          <p>
+            All canonical calculations assume rigid hardwood, tile, or polycarbonate chair mats. High-pile plush carpet sinks standard 60 mm casters by 1.0–1.5 cm, lowering effective seat height and raising desk clearance relative to heels.
+          </p>
+        </div>
+        <div class="ea-protocol-card">
+          <span class="ea-eyebrow">04 · PNEUMATIC VARIANCE</span>
+          <h3>±1.5 cm Gas-Lift &amp; Depth Clearance Tolerance</h3>
+          <p>
+            Class-4 gas cylinders exhibit ±1.0–1.5 cm stack variance across wheel/base batches. Seat depth scoring incorporates a 1.5 cm behind-knee clearance margin beyond the core 6.0 cm popliteal gap to avoid false penalties on marginal sliders.
+          </p>
+        </div>
+        <div class="ea-protocol-card ea-protocol-wide">
+          <span class="ea-eyebrow">05 · 2D ANTHROPOMETRIC MATRICES &amp; INVERSE PROPORTION SCALING</span>
+          <h3>2D Height × Weight Sizing (Aeron &amp; Secretlab) + Leg/Torso Coupling</h3>
+          <p>
+            Fixed-chassis chairs (Herman Miller Aeron A/B/C and Secretlab TITAN Evo S/R/XL) are mapped using true 2D Height × Weight load and seat-width envelopes rather than naive 1D stature cutoffs. Non-balanced builds apply inverse segment coupling (<code>+3.5%</code> primary segment paired with <code>PROPORTION_INVERSE_FACTOR = {PROPORTION_INVERSE_FACTOR}</code> on the complementary segment) so total stature remains conserved.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <section class="ea-section" data-track-sec="about_equations">
+      <span class="ea-eyebrow">MATHEMATICAL MODEL · ZERO BLACK BOXES</span>
+      <h2 class="ea-h2">Core Anthropometric Equations</h2>
+      <div class="ea-table-wrap">
+        <table class="ea-table">
+          <thead>
+            <tr>
+              <th>Metric</th>
+              <th>Formula (Balanced Proportion)</th>
+              <th>Standard Reference</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th>Popliteal Seat Height</th>
+              <td class="ea-mono-cell">0.246 × H × legFactor + shoeCm</td>
+              <td>ANSUR II / BIFMA G1-2013 floor-to-knee</td>
+            </tr>
+            <tr>
+              <th>Target Seat Depth</th>
+              <td class="ea-mono-cell">0.285 × H × legFactor − 6.0 cm</td>
+              <td>ISO 9241-5:2024 (5–8 cm behind-knee clearance)</td>
+            </tr>
+            <tr>
+              <th>Seated Desk Height</th>
+              <td class="ea-mono-cell">SeatHeight + 0.135 × H × torsoFactor</td>
+              <td>Neutral 90°–100° elbow forearm plane</td>
+            </tr>
+            <tr>
+              <th>Standing Desk Height</th>
+              <td class="ea-mono-cell">H × (0.53 × legFactor + 0.095 × torsoFactor) + shoeCm</td>
+              <td>BIFMA G1-2013 standing typing elbow</td>
+            </tr>
+            <tr>
+              <th>Monitor Top Bezel</th>
+              <td class="ea-mono-cell">EyeLine − 2.0 cm</td>
+              <td>15°–20° neutral downward optical gaze</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="ea-section" id="standards" data-track-sec="about_primary_standards">
+      <span class="ea-eyebrow">AUTHORITATIVE CITATIONS · 7 NORMATIVE SOURCES</span>
+      <h2 class="ea-h2">Primary Normative Standards Cited</h2>
+      <div class="ea-std-grid">
+        {PRIMARY_STANDARDS.map((std) => (
+          <div class="ea-std-card">
+            <div class="ea-std-head">
+              <span class="ea-std-code">{std.code}</span>
+              <span class="ea-std-pub">{std.publisher}</span>
+            </div>
+            <h3>
+              <a href={std.url} target="_blank" rel="noopener noreferrer">
+                {std.title} ↗
+              </a>
+            </h3>
+            <p>{std.scope}</p>
+          </div>
+        ))}
+      </div>
+    </section>
+
+    <section class="ea-section" id="changelog" data-track-sec="about_changelog">
+      <span class="ea-eyebrow">PUBLIC REVISIONS &amp; CORRECTIONS LOG</span>
+      <h2 class="ea-h2">Methodology Changelog &amp; Audit History</h2>
+      <div class="ea-changelog-list">
+        {CHANGELOG_ENTRIES.map((entry) => (
+          <div class="ea-changelog-card">
+            <div class="ea-cl-head">
+              <span class="ea-cl-ver">{entry.version}</span>
+              <time datetime={entry.date} class="ea-cl-date">{entry.date}</time>
+            </div>
+            <h3>{entry.title}</h3>
+            <ul>
+              {entry.changes.map((c) => (
+                <li>{c}</li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </div>
+    </section>
+
+    <section class="ea-section" data-track-sec="about_standards">
+      <div class="ea-grid-2">
+        <div class="ea-card">
+          <span class="ea-eyebrow">INDEPENDENCE &amp; SCORING FIREWALL</span>
+          <h2 class="ea-h2">How We Score Hardware</h2>
+          <p>
+            Every chair and standing desk starts at 100 points and incurs deterministic millimeter penalties whenever its minimum or maximum seat lift, pan depth, armrest stroke, standing ceiling, load rating, or desktop depth falls outside your calculated body geometry.
+          </p>
+          <p>
+            Every one of our {CHAIRS.length + DESKS.length} model sheets and {COMPARISONS.length} comparisons includes an explicit <strong>Who Should Skip / When to Walk Away</strong> boundary so you never buy an ill-fitting $1,500 chair on marketing copy alone.
+          </p>
+        </div>
+
+        <div class="ea-card">
+          <span class="ea-eyebrow">PRIVACY, OPEN DATA &amp; CONTACT</span>
+          <h2 class="ea-h2">Browser-Local &amp; Reader-Supported</h2>
+          <p>
+            All studio calculations and SVG elevation drawings execute locally inside your browser with zero user accounts required. Outbound dealer links routed via <code>/api/go</code> may earn affiliate commissions that keep {SITE.name} 100% free across US, German, French, and Japanese catalogs without ever touching our scoring weights.
+          </p>
+          <p>
+            Spot a CAD revision or regional spec update? Write to{' '}
+            <a href="mailto:ea@ergoatlas.com" class="ea-link">ea@ergoatlas.com</a> or{' '}
+            <a href={`mailto:${SITE.email}`} class="ea-link">{SITE.email}</a>, review our{' '}
+            <a href="/benchmarks/" class="ea-link">CC BY 4.0 Benchmarks Dataset</a>, or inspect all{' '}
+            <a href="/height/" class="ea-link">{HEIGHT_PROFILES.length} Height Guides</a>.
+          </p>
+        </div>
+      </div>
+    </section>
+  </article>
+</BaseLayout>
+
+<style>
+  .ea-shell { max-width: 68rem; margin: 0 auto; padding: 2.5rem 1.25rem 4.5rem; color: var(--ink); font-family: var(--font-sans); }
+  .ea-section { padding-bottom: 2.5rem; margin-bottom: 2.5rem; border-bottom: 1px solid var(--hairline, var(--border)); }
+  .ea-section:last-child { border-bottom: none; margin-bottom: 0; padding-bottom: 0; }
+  .ea-eyebrow-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; margin-bottom: 0.45rem; }
+  .ea-eyebrow-row .ea-eyebrow { margin-bottom: 0; }
+  .ea-verified-stamp { font-family: var(--font-mono); font-size: 0.66rem; letter-spacing: 0.08em; text-transform: uppercase; padding: 0.2rem 0.55rem; border: 1px solid var(--hairline, var(--border)); background: var(--bg-stage, var(--surface)); color: var(--ink-2, var(--muted)); }
+  .ea-eyebrow { display: block; font-family: var(--font-mono); font-size: 0.68rem; letter-spacing: 0.13em; text-transform: uppercase; color: var(--ink-3, var(--muted)); margin-bottom: 0.45rem; }
+  .ea-h1 { font-family: var(--font-serif, 'Instrument Serif', Georgia, serif); font-size: clamp(2.1rem, 4.2vw, 3.2rem); line-height: 1.08; font-weight: 400; letter-spacing: -0.02em; margin: 0 0 1rem; }
+  .ea-h2 { font-family: var(--font-serif, 'Instrument Serif', Georgia, serif); font-size: clamp(1.45rem, 2.3vw, 1.95rem); font-weight: 400; margin: 0 0 0.9rem; }
+  .ea-lead { max-width: 52rem; font-size: 1rem; line-height: 1.68; color: var(--ink-2, var(--muted)); margin: 0 0 1.35rem; }
+  .ea-lead strong { color: var(--ink); }
+  .ea-section-intro { max-width: 52rem; font-size: 0.94rem; line-height: 1.65; color: var(--ink-2, var(--muted)); margin: 0 0 1.25rem; }
+  .ea-medical-box { padding: 1.05rem 1.2rem; border: 1px solid var(--hairline, var(--border)); border-left: 3px solid var(--accent); background: var(--bg-stage, var(--surface)); }
+  .ea-medical-box p { font-size: 0.86rem; line-height: 1.6; color: var(--ink-2, var(--muted)); margin: 0; }
+  .ea-editor-card { padding: 1.4rem; border: 1px solid var(--hairline, var(--border)); background: var(--bg-stage, var(--surface)); display: flex; flex-direction: column; gap: 0.9rem; }
+  .ea-editor-meta { display: flex; align-items: center; gap: 0.9rem; }
+  .ea-editor-monogram { display: inline-flex; align-items: center; justify-content: center; width: 2.8rem; height: 2.8rem; border: 1px solid var(--accent); font-family: var(--font-serif, 'Instrument Serif', Georgia, serif); font-size: 1.25rem; color: var(--accent); flex-shrink: 0; }
+  .ea-editor-meta h3 { font-family: var(--font-serif, 'Instrument Serif', Georgia, serif); font-size: 1.5rem; font-weight: 400; margin: 0; color: var(--ink); }
+  .ea-editor-role { font-family: var(--font-mono); font-size: 0.72rem; color: var(--ink-3, var(--muted)); margin: 0.15rem 0 0; }
+  .ea-editor-bio { font-size: 0.92rem; line-height: 1.65; color: var(--ink-2, var(--muted)); margin: 0; }
+  .ea-scope-list { margin: 0; padding-left: 1.15rem; display: grid; gap: 0.45rem; font-size: 0.86rem; line-height: 1.6; color: var(--ink-2, var(--muted)); }
+  .ea-scope-list strong { color: var(--ink); }
+  .ea-protocol-grid { display: grid; grid-template-columns: repeat(1, minmax(0, 1fr)); gap: 0.95rem; }
+  @media (min-width: 768px) {
+    .ea-protocol-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .ea-protocol-wide { grid-column: span 2; }
+  }
+  .ea-protocol-card { padding: 1.2rem; border: 1px solid var(--hairline, var(--border)); background: var(--bg-stage, var(--surface)); }
+  .ea-protocol-card h3 { font-family: var(--font-serif, 'Instrument Serif', Georgia, serif); font-size: 1.3rem; font-weight: 400; margin: 0 0 0.5rem; color: var(--ink); }
+  .ea-protocol-card p { font-size: 0.86rem; line-height: 1.6; color: var(--ink-2, var(--muted)); margin: 0; }
+  .ea-protocol-card code { font-family: var(--font-mono); font-size: 0.78rem; color: var(--ink); }
+  .ea-table-wrap { overflow-x: auto; border: 1px solid var(--hairline, var(--border)); background: var(--bg-stage, var(--surface)); }
+  .ea-table { width: 100%; border-collapse: collapse; font-size: 0.84rem; text-align: left; }
+  .ea-table th { font-family: var(--font-mono); font-size: 0.68rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-3, var(--muted)); padding: 0.75rem 0.9rem; border-bottom: 1px solid var(--hairline, var(--border)); }
+  .ea-table tbody th { color: var(--ink); font-weight: 600; white-space: nowrap; }
+  .ea-table td { padding: 0.75rem 0.9rem; border-bottom: 1px solid var(--hairline, var(--border)); color: var(--ink-2, var(--muted)); }
+  .ea-table tr:last-child td, .ea-table tr:last-child th { border-bottom: none; }
+  .ea-mono-cell { font-family: var(--font-mono); color: var(--ink) !important; white-space: nowrap; }
+  .ea-std-grid { display: grid; grid-template-columns: repeat(1, minmax(0, 1fr)); gap: 0.85rem; }
+  @media (min-width: 768px) { .ea-std-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .ea-std-card { padding: 1.1rem 1.2rem; border: 1px solid var(--hairline, var(--border)); background: var(--bg-stage, var(--surface)); display: flex; flex-direction: column; gap: 0.35rem; }
+  .ea-std-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.4rem; font-family: var(--font-mono); font-size: 0.67rem; }
+  .ea-std-code { color: var(--accent); font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; }
+  .ea-std-pub { color: var(--ink-3, var(--muted)); }
+  .ea-std-card h3 { font-size: 0.92rem; font-weight: 600; line-height: 1.35; margin: 0; }
+  .ea-std-card h3 a { color: var(--ink); text-decoration: none; }
+  .ea-std-card h3 a:hover { color: var(--accent); text-decoration: underline; }
+  .ea-std-card p { font-size: 0.83rem; line-height: 1.55; color: var(--ink-2, var(--muted)); margin: 0; }
+  .ea-changelog-list { display: grid; gap: 1rem; }
+  .ea-changelog-card { padding: 1.25rem 1.35rem; border: 1px solid var(--hairline, var(--border)); border-left: 3px solid var(--accent); background: var(--bg-stage, var(--surface)); }
+  .ea-cl-head { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; margin-bottom: 0.4rem; font-family: var(--font-mono); }
+  .ea-cl-ver { font-size: 0.74rem; font-weight: 600; color: var(--accent); letter-spacing: 0.08em; text-transform: uppercase; }
+  .ea-cl-date { font-size: 0.72rem; color: var(--ink-3, var(--muted)); }
+  .ea-changelog-card h3 { font-family: var(--font-serif, 'Instrument Serif', Georgia, serif); font-size: 1.35rem; font-weight: 400; margin: 0 0 0.65rem; color: var(--ink); }
+  .ea-changelog-card ul { margin: 0; padding-left: 1.15rem; display: grid; gap: 0.45rem; font-size: 0.86rem; line-height: 1.6; color: var(--ink-2, var(--muted)); }
+  .ea-grid-2 { display: grid; grid-template-columns: repeat(1, minmax(0, 1fr)); gap: 1rem; }
+  @media (min-width: 768px) { .ea-grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .ea-card { background: var(--bg-stage, var(--surface)); border: 1px solid var(--hairline, var(--border)); padding: 1.35rem; }
+  .ea-card p { font-size: 0.9rem; line-height: 1.65; color: var(--ink-2, var(--muted)); margin: 0 0 0.85rem; }
+  .ea-card p:last-child { margin-bottom: 0; }
+  .ea-card strong { color: var(--ink); }
+  .ea-link { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
+</style>

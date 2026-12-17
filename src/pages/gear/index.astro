@@ -1,0 +1,686 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { SITE } from '../../config/site';
+import {
+  ERGO_ITEMS,
+  CHAIRS,
+  DESKS,
+  WORKBENCH_BOUNDS,
+  cmToInches,
+  formatPrice,
+  type ErgonomicItem,
+} from '../../data/ergoData';
+
+const title = '36 Calibrated Chairs & Standing Desks | ErgoAtlas';
+const description =
+  'Full millimeter catalog of 22 flagship ergonomic chairs and 14 standing desks verified against BIFMA G1-2013 & ISO 9241-5 travel specs.';
+
+const bifmaDeskCount = DESKS.filter((d) => d.bifmaCompliant).length;
+const budgetCount = ERGO_ITEMS.filter((i) => i.priceUsd <= 600).length;
+
+function getMidHeight(item: ErgonomicItem): number {
+  if (item.category === 'chair') {
+    const raw = Math.round(((item.fitHeightMinCm ?? 160) + (item.fitHeightMaxCm ?? 190)) / 2);
+    return Math.max(WORKBENCH_BOUNDS.heightMinCm, Math.min(WORKBENCH_BOUNDS.heightMaxCm, raw));
+  }
+  if (item.bifmaCompliant) return 163;
+  if ((item.deskHeightMaxCm ?? 125) >= 128) return 191;
+  return 175;
+}
+
+function getSpecRange(item: ErgonomicItem): string {
+  if (item.category === 'chair') {
+    const sh = `${item.seatHeightMinCm}–${item.seatHeightMaxCm} cm seat`;
+    const sd =
+      item.seatDepthMinCm === item.seatDepthMaxCm
+        ? `${item.seatDepthMinCm} cm fixed pan`
+        : `${item.seatDepthMinCm}–${item.seatDepthMaxCm} cm slide`;
+    return `${sh} · ${sd}`;
+  }
+  return `${item.deskHeightMinCm}–${item.deskHeightMaxCm} cm lift · ${item.frameColumns}-leg ${item.stageCount}-stage`;
+}
+
+const gearCards = ERGO_ITEMS.map((item) => {
+  const isPetite =
+    item.category === 'chair'
+      ? (item.seatHeightMinCm ?? 44) <= 40.6 && (item.seatDepthMinCm ?? 46) <= 41.5
+      : Boolean(item.bifmaCompliant) || (item.deskHeightMinCm ?? 65) <= 60.5;
+  const isTall =
+    item.category === 'chair'
+      ? (item.fitHeightMaxCm ?? 185) >= 195 && (item.seatDepthMaxCm ?? 43) >= 46.5
+      : (item.deskHeightMaxCm ?? 123) >= 125.5;
+  return {
+    item,
+    isPetite,
+    isTall,
+    midH: getMidHeight(item),
+    specRange: getSpecRange(item),
+  };
+});
+
+const hreflangLinks = [
+  { lang: 'en', href: `${SITE.url}/gear/` },
+  { lang: 'de', href: `${SITE.url}/de/geraete/` },
+  { lang: 'fr', href: `${SITE.url}/fr/equipements/` },
+  { lang: 'ja', href: `${SITE.url}/ja/gear/` },
+  { lang: 'x-default', href: `${SITE.url}/gear/` },
+];
+
+const itemListLd = {
+  '@context': 'https://schema.org',
+  '@type': 'ItemList',
+  name: 'ErgoAtlas 36 Calibrated Ergonomic Chairs & Standing Desks',
+  numberOfItems: ERGO_ITEMS.length,
+  itemListElement: ERGO_ITEMS.map((item, idx) => ({
+    '@type': 'ListItem',
+    position: idx + 1,
+    name: item.name,
+    url: `${SITE.url}/gear/${item.slug}/`,
+  })),
+};
+
+const breadcrumbLd = {
+  '@context': 'https://schema.org',
+  '@type': 'BreadcrumbList',
+  itemListElement: [
+    { '@type': 'ListItem', position: 1, name: 'Home', item: `${SITE.url}/` },
+    { '@type': 'ListItem', position: 2, name: 'Hardware Catalog', item: `${SITE.url}/gear/` },
+  ],
+};
+---
+
+<BaseLayout
+  title={title}
+  description={description}
+  canonical={`${SITE.url}/gear/`}
+  hreflangLinks={hreflangLinks}
+  pageType="gear-index"
+  jsonLd={[itemListLd, breadcrumbLd]}
+>
+  <article class="ea-shell">
+    <section class="ea-section ea-hero" data-track-sec="gear_index_hero">
+      <div class="ea-eyebrow-row">
+        <span class="ea-eyebrow">HARDWARE REGISTRY · BIFMA G1-2013 &amp; ISO 9241-5</span>
+        <div class="ea-locale-pills" aria-label="Regional catalogs">
+          <a href="/gear/" class="ea-pill ea-pill-active">EN · USD</a>
+          <a href="/de/geraete/" class="ea-pill">DE · EUR</a>
+          <a href="/fr/equipements/" class="ea-pill">FR · EUR</a>
+          <a href="/ja/gear/" class="ea-pill">JA · JPY</a>
+        </div>
+      </div>
+
+      <h1 class="ea-h1">36 Calibrated Chairs &amp; Standing Desks</h1>
+      <p class="ea-lead">
+        Every mechanical travel specification below is transcribed from manufacturer CAD and BIFMA G1-2013 sheets:
+        <strong>{CHAIRS.length} flagship chairs</strong> spanning 37.5–55.5 cm seat lift (38.1–50.0 cm pan depth) and
+        <strong>{DESKS.length} standing desks</strong> spanning 57.4–132.1 cm work-surface travel ({bifmaDeskCount} ANSI/BIFMA low-drop frames).
+      </p>
+
+      <div class="ea-kpi-strip">
+        <div class="ea-kpi">
+          <span class="ea-kpi-label">Chairs Verified</span>
+          <span class="ea-kpi-val">{CHAIRS.length}</span>
+          <span class="ea-kpi-sub">37.5–55.5 cm lift</span>
+        </div>
+        <div class="ea-kpi">
+          <span class="ea-kpi-label">Standing Desks</span>
+          <span class="ea-kpi-val">{DESKS.length}</span>
+          <span class="ea-kpi-sub">57.4–132.1 cm range</span>
+        </div>
+        <div class="ea-kpi">
+          <span class="ea-kpi-label">BIFMA G1 Desks</span>
+          <span class="ea-kpi-val">{bifmaDeskCount}</span>
+          <span class="ea-kpi-sub">≤ 58.0 cm seated floor</span>
+        </div>
+        <div class="ea-kpi">
+          <span class="ea-kpi-label">Under $600</span>
+          <span class="ea-kpi-val">{budgetCount}</span>
+          <span class="ea-kpi-sub">Value benchmarks</span>
+        </div>
+      </div>
+
+      <div id="eaCatalogEmpty" class="ea-empty-state" hidden>
+        <p class="ea-empty-title">No models match your filter</p>
+        <p class="ea-empty-sub">Try clearing your search keyword or switching back to all 36 calibrated models.</p>
+        <button type="button" id="eaResetFilters" class="ea-btn-primary ea-reset-btn">Reset Filters</button>
+      </div>
+    </section>
+
+    <section class="ea-section" data-track-sec="gear_index_filter">
+      <div class="ea-toolbar">
+        <div class="ea-filter-group" role="group" aria-label="Filter hardware catalog">
+          <button type="button" class="ea-filter-btn is-active" data-filter="all" aria-pressed="true">All ({ERGO_ITEMS.length})</button>
+          <button type="button" class="ea-filter-btn" data-filter="chair" aria-pressed="false">Chairs ({CHAIRS.length})</button>
+          <button type="button" class="ea-filter-btn" data-filter="desk" aria-pressed="false">Desks ({DESKS.length})</button>
+          <button type="button" class="ea-filter-btn" data-filter="bifma" aria-pressed="false">BIFMA G1 Desks ({bifmaDeskCount})</button>
+          <button type="button" class="ea-filter-btn" data-filter="petite" aria-pressed="false">Petite Friendly (≤ 160 cm)</button>
+          <button type="button" class="ea-filter-btn" data-filter="tall" aria-pressed="false">Tall Friendly (≥ 190 cm)</button>
+        </div>
+        <div class="ea-search-wrap">
+          <label for="gear-search" class="sr-only">Filter models by brand or name</label>
+          <input
+            id="gear-search"
+            name="gear_search"
+            type="search"
+            placeholder="Filter brand, model, or spec…"
+            class="ea-search-input"
+            autocomplete="off"
+          />
+        </div>
+      </div>
+
+      <p id="gear-count-status" class="ea-status-line" aria-live="polite">
+        Showing all {ERGO_ITEMS.length} calibrated models · Click any model for 7-height BIFMA scoring and walk-away criteria.
+      </p>
+
+      <div id="gear-grid" class="ea-card-grid">
+        {gearCards.map(({ item, isPetite, isTall, midH, specRange }) => (
+            <div
+              class="ea-card"
+              data-category={item.category}
+              data-bifma={item.bifmaCompliant ? '1' : '0'}
+              data-petite={isPetite ? '1' : '0'}
+              data-tall={isTall ? '1' : '0'}
+              data-search={`${item.name} ${item.brand} ${item.category} ${item.tagline} ${item.lumbarType || ''}`.toLowerCase()}
+            >
+              <div class="ea-card-top">
+                <span class="ea-tag">{item.brand} · {item.category === 'chair' ? 'Chair' : 'Desk'}</span>
+                <span class="ea-mono-price">{formatPrice(item, 'en')}</span>
+              </div>
+
+              <h2 class="ea-card-title">
+                <a href={`/gear/${item.slug}/`}>{item.name}</a>
+              </h2>
+
+              <p class="ea-card-spec">{specRange}</p>
+              <p class="ea-card-copy">{item.tagline}</p>
+
+              <dl class="ea-mini-meta">
+                <div>
+                  <dt>Warranty</dt>
+                  <dd>{item.warrantyYears} yr</dd>
+                </div>
+                <div>
+                  <dt>Max Load</dt>
+                  <dd>{item.maxLoadKg} kg</dd>
+                </div>
+                <div>
+                  <dt>{item.category === 'chair' ? 'Stature' : 'Depth'}</dt>
+                  <dd>
+                    {item.category === 'chair'
+                      ? `${item.fitHeightMinCm}–${item.fitHeightMaxCm} cm`
+                      : `${item.desktopDepthCm} cm (${cmToInches(item.desktopDepthCm ?? 75)}")`}
+                  </dd>
+                </div>
+              </dl>
+
+              <div class="ea-card-actions">
+                <a href={`/gear/${item.slug}/`} class="ea-btn-primary">Full Spec &amp; Fit →</a>
+                <a href={`/?h=${midH}&model=${item.slug}#studio`} class="ea-btn-ghost">1:1 Studio</a>
+              </div>
+            </div>
+        ))}
+      </div>
+
+      <div id="eaCatalogEmpty" class="ea-empty-state" hidden>
+        <p class="ea-empty-title">No models match your filter</p>
+        <p class="ea-empty-sub">Try clearing your search keyword or switching back to all 36 calibrated models.</p>
+        <button type="button" id="eaResetFilters" class="ea-btn-primary ea-reset-btn">Reset Filters</button>
+      </div>
+    </section>
+
+    <section class="ea-section ea-cross-links" data-track-sec="gear_index_next">
+      <div class="ea-cross-grid">
+        <a href="/compare/" class="ea-cross-card">
+          <span class="ea-eyebrow">HEAD-TO-HEAD</span>
+          <h3>18 Flagship Comparisons →</h3>
+          <p>Winner-first verdicts on Aeron vs Embody, Leap V2 vs Gesture, FlexiSpot E7 vs Uplift V2, and sizing cutoffs.</p>
+        </a>
+        <a href="/height/" class="ea-cross-card">
+          <span class="ea-eyebrow">BY STATURE</span>
+          <h3>18 Height Fit Profiles (5'0"–6'5") →</h3>
+          <p>Jump straight to your exact standing height for seated desk, standing desk, and fixed-29" trap deltas.</p>
+        </a>
+        <a href="/benchmarks/" class="ea-cross-card">
+          <span class="ea-eyebrow">CANONICAL DATASET</span>
+          <h3>2026 BIFMA G1 &amp; ISO 9241-5 Table →</h3>
+          <p>Complete reference matrix across all 18 anthropometric heights and all 36 mechanical envelopes.</p>
+        </a>
+      </div>
+
+      <div id="eaCatalogEmpty" class="ea-empty-state" hidden>
+        <p class="ea-empty-title">No models match your filter</p>
+        <p class="ea-empty-sub">Try clearing your search keyword or switching back to all 36 calibrated models.</p>
+        <button type="button" id="eaResetFilters" class="ea-btn-primary ea-reset-btn">Reset Filters</button>
+      </div>
+    </section>
+  </article>
+</BaseLayout>
+
+<script is:inline>
+  (function () {
+    var btns = Array.prototype.slice.call(document.querySelectorAll('.ea-filter-btn'));
+    var input = document.getElementById('gear-search');
+    var cards = Array.prototype.slice.call(document.querySelectorAll('#gear-grid .ea-card'));
+    var status = document.getElementById('gear-count-status');
+    var emptyEl = document.getElementById('eaCatalogEmpty');
+    var resetBtn = document.getElementById('eaResetFilters');
+    var activeFilter = 'all';
+
+    function apply() {
+      var q = (input && input.value ? input.value : '').trim().toLowerCase();
+      var visible = 0;
+      cards.forEach(function (card) {
+        var cat = card.getAttribute('data-category');
+        var bifma = card.getAttribute('data-bifma') === '1';
+        var petite = card.getAttribute('data-petite') === '1';
+        var tall = card.getAttribute('data-tall') === '1';
+        var hay = card.getAttribute('data-search') || '';
+        var matchFilter =
+          activeFilter === 'all' ||
+          (activeFilter === 'chair' && cat === 'chair') ||
+          (activeFilter === 'desk' && cat === 'desk') ||
+          (activeFilter === 'bifma' && bifma) ||
+          (activeFilter === 'petite' && petite) ||
+          (activeFilter === 'tall' && tall);
+        var matchQuery = !q || hay.indexOf(q) !== -1;
+        var show = matchFilter && matchQuery;
+        card.style.display = show ? '' : 'none';
+        if (show) visible++;
+      });
+      if (emptyEl) {
+        emptyEl.hidden = visible > 0;
+      }
+      if (status) {
+        status.textContent =
+          'Showing ' +
+          visible +
+          ' of ' +
+          cards.length +
+          ' calibrated models · Click any model for 7-height BIFMA scoring and walk-away criteria.';
+      }
+    }
+
+    function setFilter(nextFilter) {
+      activeFilter = nextFilter || 'all';
+      btns.forEach(function (b) {
+        var isActive = (b.getAttribute('data-filter') || 'all') === activeFilter;
+        b.classList.toggle('is-active', isActive);
+        b.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+      });
+      apply();
+    }
+
+    btns.forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        setFilter(btn.getAttribute('data-filter') || 'all');
+      });
+    });
+
+    if (input) {
+      input.addEventListener('input', apply);
+    }
+
+    if (resetBtn) {
+      resetBtn.addEventListener('click', function () {
+        if (input) input.value = '';
+        setFilter('all');
+        if (input) input.focus();
+      });
+    }
+  })();
+</script>
+
+<style>
+  .ea-shell {
+    max-width: 74rem;
+    margin: 0 auto;
+    padding: 2.5rem 1.25rem 4.5rem;
+    color: var(--ink);
+    font-family: var(--font-sans);
+  }
+  .ea-section {
+    padding-bottom: 2.75rem;
+    margin-bottom: 2.75rem;
+    border-bottom: 1px solid var(--hairline, var(--border));
+  }
+  .ea-section:last-child {
+    border-bottom: none;
+    margin-bottom: 0;
+    padding-bottom: 0;
+  }
+  .ea-eyebrow-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-bottom: 1rem;
+  }
+  .ea-eyebrow {
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--ink-3, var(--muted));
+  }
+  .ea-locale-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+  }
+  .ea-pill {
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    padding: 0.25rem 0.6rem;
+    border: 1px solid var(--hairline, var(--border));
+    color: var(--ink-2, var(--muted));
+    text-decoration: none;
+    border-radius: 999px;
+  }
+  .ea-pill:hover,
+  .ea-pill-active {
+    border-color: var(--accent);
+    color: var(--ink);
+    background: color-mix(in srgb, var(--accent) 12%, transparent);
+  }
+  .ea-h1 {
+    font-family: var(--font-serif, 'Instrument Serif', Georgia, serif);
+    font-size: clamp(2.1rem, 4.4vw, 3.4rem);
+    line-height: 1.08;
+    font-weight: 400;
+    letter-spacing: -0.02em;
+    color: var(--ink);
+    margin: 0 0 1rem;
+  }
+  .ea-lead {
+    max-width: 50rem;
+    font-size: 1rem;
+    line-height: 1.65;
+    color: var(--ink-2, var(--muted));
+    margin: 0 0 1.75rem;
+  }
+  .ea-lead strong {
+    color: var(--ink);
+    font-weight: 600;
+  }
+  .ea-kpi-strip {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.85rem;
+  }
+  @media (min-width: 768px) {
+    .ea-kpi-strip {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+  }
+  .ea-kpi {
+    background: var(--bg-stage, var(--surface));
+    border: 1px solid var(--hairline, var(--border));
+    padding: 1rem 1.1rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+  }
+  .ea-kpi-label {
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--ink-3, var(--muted));
+  }
+  .ea-kpi-val {
+    font-family: var(--font-mono);
+    font-size: 1.55rem;
+    font-weight: 600;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+  }
+  .ea-kpi-sub {
+    font-size: 0.78rem;
+    color: var(--ink-2, var(--muted));
+  }
+  .ea-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 1rem;
+  }
+  .ea-filter-group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+  }
+  .ea-filter-btn {
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    padding: 0.45rem 0.75rem;
+    background: var(--bg-stage, var(--surface));
+    color: var(--ink-2, var(--muted));
+    border: 1px solid var(--hairline, var(--border));
+    cursor: pointer;
+    transition: border-color 150ms ease, color 150ms ease;
+  }
+  .ea-filter-btn:hover,
+  .ea-filter-btn.is-active {
+    border-color: var(--accent);
+    color: var(--ink);
+    background: color-mix(in srgb, var(--accent) 12%, transparent);
+  }
+  .ea-search-wrap {
+    flex: 1 1 14rem;
+    max-width: 19rem;
+  }
+  .ea-search-input {
+    width: 100%;
+    padding: 0.5rem 0.75rem;
+    font-size: 0.85rem;
+    background: var(--bg-stage, var(--surface));
+    color: var(--ink);
+    border: 1px solid var(--hairline, var(--border));
+  }
+  .ea-search-input:focus {
+    outline: none;
+    border-color: var(--accent);
+  }
+  .ea-status-line {
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    color: var(--ink-3, var(--muted));
+    margin: 0 0 1.25rem;
+  }
+  .ea-card-grid {
+    display: grid;
+    grid-template-columns: repeat(1, minmax(0, 1fr));
+    gap: 1rem;
+  }
+  @media (min-width: 640px) {
+    .ea-card-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  @media (min-width: 1024px) {
+    .ea-card-grid {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+  .ea-card {
+    background: var(--bg-stage, var(--surface));
+    border: 1px solid var(--hairline, var(--border));
+    padding: 1.2rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.65rem;
+    transition: border-color 160ms ease;
+  }
+  .ea-card:hover {
+    border-color: var(--accent);
+  }
+  .ea-card-top {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+  .ea-tag {
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--ink-3, var(--muted));
+  }
+  .ea-mono-price {
+    font-family: var(--font-mono);
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+  }
+  .ea-card-title {
+    font-family: var(--font-serif, 'Instrument Serif', Georgia, serif);
+    font-size: 1.35rem;
+    font-weight: 400;
+    line-height: 1.2;
+    margin: 0;
+  }
+  .ea-card-title a {
+    color: var(--ink);
+    text-decoration: none;
+  }
+  .ea-card-title a:hover {
+    color: var(--accent);
+  }
+  .ea-card-spec {
+    font-family: var(--font-mono);
+    font-size: 0.76rem;
+    color: var(--accent);
+    margin: 0;
+  }
+  .ea-card-copy {
+    font-size: 0.86rem;
+    line-height: 1.55;
+    color: var(--ink-2, var(--muted));
+    margin: 0;
+    flex: 1;
+  }
+  .ea-mini-meta {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.4rem;
+    border-top: 1px solid var(--hairline, var(--border));
+    padding-top: 0.65rem;
+    margin: 0.25rem 0 0;
+  }
+  .ea-mini-meta dt {
+    font-family: var(--font-mono);
+    font-size: 0.64rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--ink-3, var(--muted));
+  }
+  .ea-mini-meta dd {
+    font-family: var(--font-mono);
+    font-size: 0.76rem;
+    color: var(--ink);
+    margin: 0.1rem 0 0;
+    font-variant-numeric: tabular-nums;
+  }
+  .ea-card-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-top: 0.35rem;
+  }
+  .ea-btn-primary {
+    flex: 1;
+    text-align: center;
+    font-size: 0.78rem;
+    font-weight: 600;
+    padding: 0.5rem 0.75rem;
+    background: var(--accent-btn, #A84422);
+    color: var(--accent-btn-ink, #ffffff);
+    text-decoration: none;
+    border: none;
+    cursor: pointer;
+  }
+  :global(html[data-theme='noir']) .ea-btn-primary,
+  :global(html[data-theme='dark']) .ea-btn-primary {
+    background: #D96B43;
+    color: #0E0E0D;
+  }
+  .ea-btn-primary:hover {
+    filter: brightness(0.92);
+  }
+  .ea-empty-state {
+    margin-top: 1.25rem;
+    padding: 2rem 1.25rem;
+    text-align: center;
+    background: var(--bg-stage, var(--surface));
+    border: 1px dashed var(--hairline, var(--border));
+  }
+  .ea-empty-title {
+    font-family: var(--font-serif, 'Instrument Serif', Georgia, serif);
+    font-size: 1.45rem;
+    color: var(--ink);
+    margin: 0 0 0.4rem;
+  }
+  .ea-empty-sub {
+    font-size: 0.88rem;
+    color: var(--ink-2, var(--muted));
+    margin: 0 0 1.1rem;
+  }
+  .ea-reset-btn {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0.6rem 1.2rem;
+  }
+  .ea-btn-ghost {
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    padding: 0.5rem 0.65rem;
+    border: 1px solid var(--hairline, var(--border));
+    color: var(--ink);
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  .ea-btn-ghost:hover {
+    border-color: var(--accent);
+  }
+  .ea-cross-grid {
+    display: grid;
+    grid-template-columns: repeat(1, minmax(0, 1fr));
+    gap: 1rem;
+  }
+  @media (min-width: 768px) {
+    .ea-cross-grid {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+  .ea-cross-card {
+    display: block;
+    background: var(--bg-stage, var(--surface));
+    border: 1px solid var(--hairline, var(--border));
+    padding: 1.25rem;
+    text-decoration: none;
+  }
+  .ea-cross-card:hover {
+    border-color: var(--accent);
+  }
+  .ea-cross-card h3 {
+    font-family: var(--font-serif, 'Instrument Serif', Georgia, serif);
+    font-size: 1.35rem;
+    font-weight: 400;
+    color: var(--ink);
+    margin: 0.35rem 0 0.45rem;
+  }
+  .ea-cross-card p {
+    font-size: 0.86rem;
+    line-height: 1.55;
+    color: var(--ink-2, var(--muted));
+    margin: 0;
+  }
+</style>

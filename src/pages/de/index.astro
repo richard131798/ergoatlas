@@ -1,0 +1,222 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import ErgoStudio from '../../components/ErgoStudio.astro';
+import { SITE } from '../../config/site';
+import {
+  COMPARISONS,
+  HEIGHT_PROFILES,
+  PRIMARY_STANDARDS,
+  EDITORIAL_LEAD,
+  SPEC_VERIFIED_ISO,
+  computeBiomechanics,
+  getItem,
+} from '../../data/ergoData';
+import { REGIONAL_DEALERS, localizeComparison } from '../../data/i18n';
+
+const title = 'ErgoAtlas DE — Schreibtischhöhe & Bürostuhl Maß-Atlas';
+const description =
+  'Exakte Sitz- & Stehschreibtisch-Höhe nach ISO 9241-5 & DIN EN 1335 — direkt geprüft gegen 36 Modelle (Interstuhl, FlexiSpot E7, Aeron, Leap V2).';
+
+const hreflangLinks = [
+  { lang: 'en', href: `${SITE.url}/` },
+  { lang: 'de', href: `${SITE.url}/de/` },
+  { lang: 'fr', href: `${SITE.url}/fr/` },
+  { lang: 'ja', href: `${SITE.url}/ja/` },
+  { lang: 'x-default', href: `${SITE.url}/` },
+];
+
+const deComparisons = [
+  'interstuhl-every-is1-vs-steelcase-leap-v2',
+  'flexispot-e7-vs-e7-pro',
+  'ikea-mittzon-vs-flexispot-e7',
+  'aeron-vs-leap-v2',
+  'aeron-size-b-vs-size-c',
+  'flexispot-e7q-vs-secretlab-magnus-pro-xl',
+]
+  .map((slug) => COMPARISONS.find((c) => c.slug === slug))
+  .filter((c): c is NonNullable<typeof c> => Boolean(c))
+  .map((c) => {
+    const locComp = localizeComparison(c.slug, 'de', c.title, c.verdictHeadline);
+    return {
+      ...c,
+      localTitle: locComp.title,
+      localVerdict: locComp.verdict,
+      winner: getItem(c.winnerSlug),
+    };
+  });
+
+const deHeights = HEIGHT_PROFILES.filter((p) => p.heightCm >= 155 && p.heightCm <= 196).map((p) => ({
+  ...p,
+  bio: computeBiomechanics({
+    heightCm: p.heightCm,
+    shoeCm: 2.5,
+    proportion: 'balanced',
+    monitorInches: p.heightCm >= 183 ? 32 : 27,
+    fixedDeskCm: 74,
+  }),
+}));
+
+const jsonLd = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'WebApplication',
+    name: 'ErgoAtlas DE — 1:1 Schreibtisch- & Bürostuhl-Rechner',
+    url: `${SITE.url}/de/`,
+    applicationCategory: 'UtilityApplication',
+    operatingSystem: 'Any (Browser-Local)',
+    inLanguage: 'de',
+    isAccessibleForFree: true,
+    description,
+    dateModified: SPEC_VERIFIED_ISO,
+    author: {
+      '@type': 'Organization',
+      name: EDITORIAL_LEAD.name,
+      url: EDITORIAL_LEAD.url,
+    },
+    publisher: { '@id': `${SITE.url}/#organization` },
+  },
+];
+---
+
+<BaseLayout
+  title={title}
+  description={description}
+  lang="de"
+  hreflangLinks={hreflangLinks}
+  jsonLd={jsonLd}
+  hideNextSteps={true}
+  pageType="hub-de"
+>
+  <ErgoStudio lang="de" />
+
+  <div class="studio-shell embed-hide">
+    <!-- DACH & EU Vergleiche -->
+    <section class="atelier-section" data-track-sec="comparisons" aria-label="Direktvergleiche DACH und EU">
+      <div class="section-head">
+        <div>
+          <div class="section-kicker">DACH &amp; EU Direktvergleiche · 230V &amp; DIN EN 1335</div>
+          <h2 class="section-title">Die wichtigsten Bürostuhl- &amp; Tisch-Grenzwerte</h2>
+        </div>
+        <a href="/compare/" class="ql-link-btn">Alle 18 Vergleiche öffnen →</a>
+      </div>
+
+      <div class="hairline-grid-2">
+        {deComparisons.map((c) => (
+          <article class="hairline-cell flex flex-col justify-between gap-3">
+            <div>
+              <div class="mono text-[10px] uppercase tracking-[0.14em]" style="color:var(--accent)">
+                Empfehlung · {c.winner?.name || c.winnerSlug}
+              </div>
+              <h3 class="mt-1 text-2xl leading-tight">
+                <a href={`/compare/${c.slug}/`} style="color:var(--ink);text-decoration:none">{c.localTitle}</a>
+              </h3>
+              <p class="mt-2 text-[13px] leading-relaxed" style="color:var(--ink-2)">{c.localVerdict}</p>
+            </div>
+            <div class="flex items-center gap-4 flex-wrap pt-1">
+              <a href={`/compare/${c.slug}/`} class="ql-link-btn">Vergleich prüfen →</a>
+              <a
+                href={`/de/?h=${c.testHeightCm}&model=${c.winnerSlug}#studio`}
+                class="mono text-[10px] uppercase tracking-[0.12em]"
+                style="color:var(--ink-3);text-decoration:none"
+              >
+                {c.testHeightCm} cm im Studio laden
+              </a>
+            </div>
+          </article>
+        ))}
+      </div>
+    </section>
+
+    <!-- Körpergrößen-Matrix -->
+    <section class="atelier-section" data-track-sec="heights" aria-label="Schreibtischhöhe nach Körpergröße">
+      <div class="section-head">
+        <div>
+          <div class="section-kicker">ISO 9241-5 Körpergrößen-Tabelle</div>
+          <h2 class="section-title">Exakte Tisch- &amp; Sitzhöhe nach Größe (cm)</h2>
+        </div>
+        <a href="/height/" class="ql-link-btn">Komplette Größentabelle →</a>
+      </div>
+
+      <div class="height-pill-grid mt-6">
+        {deHeights.slice(0, 12).map((h) => (
+          <a href={`/height/${h.slug}/`} class="height-pill-cell">
+            <span class="serif text-2xl leading-none">{h.heightCm} cm</span>
+            <span class="mono text-[10px]" style="color:var(--ink-3)">Sitz {h.bio.poplitealHeightCm} cm</span>
+            <span class="mono text-[10px] mt-1" style="color:var(--ink-2)">
+              Tisch {h.bio.sittingElbowCm} / {h.bio.standingElbowCm} cm
+            </span>
+          </a>
+        ))}
+      </div>
+    </section>
+
+    <!-- DIN EN 1335 / BIFMA Methodik + Wann man verzichten sollte -->
+    <section class="atelier-section" data-track-sec="methodology" aria-label="Methodik und Ausschlusskriterien">
+      <div class="section-head">
+        <div>
+          <div class="section-kicker">DIN EN 1335 · ISO 9241-5 · BIFMA G1-2013</div>
+          <h2 class="section-title">Berechnungsmethodik &amp; Kauf-Ausschlüsse</h2>
+        </div>
+        <a href="/benchmarks/" class="ql-link-btn">BIFMA Benchmarks ansehen →</a>
+      </div>
+
+      <div class="notes-strip mt-6">
+        <div>
+          <div class="note-col-k">01 · Normgerechte Sitz- &amp; Tischhöhe</div>
+          <p class="note-col-v">
+            ErgoAtlas berechnet Ihre Kniekehlenhöhe (<strong>0,246 × Körpergröße + Absatz</strong>), zieht zwingend <strong>6,0 cm Kniekehlen-Spielraum</strong> für die ideale Sitztiefe ab und addiert die Ellbogenhöhe (<strong>0,135 × Größe</strong>) zur exakten Sitz-Tischhöhe. Standard-Fixtische mit 74 cm liegen für Personen unter 178 cm messbar zu hoch.
+          </p>
+        </div>
+
+        <div>
+          <div class="note-col-k">02 · DACH 230V &amp; DIN EN 1335 Fokus</div>
+          <p class="note-col-v">
+            Alle 36 Profile vergleichen echte Millimeter-Verstellbereiche — inklusive deutscher <strong>Interstuhl EVERYis1 (DIN EN 1335)</strong> und europäischer <strong>230V FlexiSpot E7 / E7 Pro / E7Q</strong> Rahmen mit bis zu 15 Jahren Garantie ab EU-Lager.
+          </p>
+        </div>
+
+        <div>
+          <div class="note-col-k">03 · Wann Sie ein Modell meiden sollten</div>
+          <p class="note-col-v">
+            <strong>Unter 165 cm barfuß:</strong> Meiden Sie 65-cm-Tische wie IKEA MITTZON oder MAGNUS Pro — wählen Sie den BIFMA-konformen FlexiSpot E7 (58,0 cm). <strong>Über 192 cm:</strong> Meiden Sie 123-cm-Standardgestelle und greifen Sie direkt zum FlexiSpot E7 Pro (128,5 cm) oder E7Q. <strong>Schneidersitz:</strong> Meiden Sie den harten Aeron-Rahmen.
+          </p>
+        </div>
+      </div>
+
+      <div class="mt-8 pt-6" style="border-top:1px solid var(--hairline)">
+        <div class="flex items-baseline justify-between gap-4 flex-wrap">
+          <div class="section-kicker">Primärnormen &amp; Quellen ({PRIMARY_STANDARDS.length})</div>
+          <a href="/about/#methodology" class="ql-link-btn">Methodik &amp; Quellen →</a>
+        </div>
+        <div class="standards-grid">
+          {PRIMARY_STANDARDS.slice(0, 4).map((std) => (
+            <a href={std.url} target="_blank" rel="noopener noreferrer" class="standard-chip">
+              <span class="standard-chip-code">{std.code} ↗</span>
+              <span class="standard-chip-pub">{std.publisher}</span>
+              <span class="standard-chip-scope">{std.title}</span>
+            </a>
+          ))}
+        </div>
+      </div>
+
+      <div class="mt-8 pt-6" style="border-top:1px solid var(--hairline)">
+        <div class="flex items-baseline justify-between gap-4 flex-wrap mb-4">
+          <div class="section-kicker">Autorisierte DACH &amp; EU Händler (230V · EUR)</div>
+          <a href="/de/geraete/" class="ql-link-btn">Alle 36 Datenblätter →</a>
+        </div>
+        <div class="flex flex-wrap gap-2.5">
+          {REGIONAL_DEALERS.de.map((d) => (
+            <a
+              href={`/api/go?p=${encodeURIComponent(d.slug)}&pos=hub_dealers_de`}
+              target="_blank"
+              rel="sponsored nofollow noopener"
+              class="ql-btn"
+            >
+              {d.name} · {d.badge}
+            </a>
+          ))}
+        </div>
+      </div>
+    </section>
+  </div>
+</BaseLayout>

@@ -1,0 +1,174 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { SITE } from '../config/site';
+import {
+  ERGO_ITEMS,
+  COMPARISONS,
+  HEIGHT_PROFILES,
+  MEDICAL_DISCLAIMER,
+  SPEC_VERIFIED_DATE,
+  SPEC_VERIFIED_ISO,
+} from '../data/ergoData';
+
+const title = '100% Free Forever & Disclosure | ErgoAtlas';
+const description =
+  'ErgoAtlas is 100% free with zero accounts or paywalls. Read our deterministic zero-pay-to-play scoring firewall and FTC affiliate disclosure.';
+
+const pageLd = {
+  '@context': 'https://schema.org',
+  '@type': 'WebPage',
+  name: title,
+  description,
+  url: `${SITE.url}/pricing/`,
+  dateModified: SPEC_VERIFIED_ISO,
+};
+
+const breadcrumbLd = {
+  '@context': 'https://schema.org',
+  '@type': 'BreadcrumbList',
+  itemListElement: [
+    { '@type': 'ListItem', position: 1, name: 'Home', item: `${SITE.url}/` },
+    { '@type': 'ListItem', position: 2, name: 'Pricing & Transparency', item: `${SITE.url}/pricing/` },
+  ],
+};
+---
+
+<BaseLayout
+  title={title}
+  description={description}
+  canonical={`${SITE.url}/pricing/`}
+  pageType="pricing"
+  jsonLd={[pageLd, breadcrumbLd]}
+>
+  <article class="ea-shell">
+    <section class="ea-section" data-track-sec="pricing_hero">
+      <div class="ea-eyebrow-row">
+        <span class="ea-eyebrow">OPEN ACCESS LEDGER · ZERO PAYWALLS · ZERO ACCOUNTS</span>
+        <span class="ea-verified-stamp">Spec Sheets Verified: {SPEC_VERIFIED_DATE}</span>
+      </div>
+      <h1 class="ea-h1">100% Free Forever — Funded by Transparent Retailer Referrals</h1>
+      <p class="ea-lead">
+        Every calculation in the 1:1 BIFMA G1-2013 Studio, all <strong>{ERGO_ITEMS.length} hardware spec sheets</strong>, all <strong>{COMPARISONS.length} head-to-head verdicts</strong>, all <strong>{HEIGHT_PROFILES.length} height guides</strong>, and our CC BY 4.0 CSV/JSON &amp; MCP exports cost <strong>$0</strong> with zero login walls.
+      </p>
+    </section>
+
+    <section class="ea-section" data-track-sec="pricing_tiers">
+      <div class="ea-grid-2">
+        <div class="ea-card ea-card-accent">
+          <span class="ea-eyebrow">READERS &amp; TEAMS</span>
+          <h2>Full ErgoAtlas Access</h2>
+          <p class="ea-big-price">$0 <span>/ forever</span></p>
+          <ul class="ea-list">
+            <li>Unlimited 1:1 biomechanical studio calculations (145–208 cm · 40–180 kg)</li>
+            <li>Instant SVG elevation downloads &amp; clipboard spec exports</li>
+            <li>Full access to all 36 chair &amp; standing desk mechanical fit tables</li>
+            <li>Open CC BY 4.0 CSV/JSON datasets on <a href="/benchmarks/" class="ea-link">/benchmarks/</a></li>
+            <li>Embeddable <code>?embed=1</code> iframe widget &amp; read-only <code>POST /mcp</code></li>
+          </ul>
+          <a href="/#studio" class="ea-btn-primary">Open 1:1 Studio →</a>
+        </div>
+
+        <div class="ea-card">
+          <span class="ea-eyebrow">DETERMINISTIC ZERO-PAY-TO-PLAY SCORING FIREWALL</span>
+          <h2>Affiliate Transparency &amp; Scoring Independence</h2>
+          <p class="ea-copy">
+            <strong>FTC Disclosure:</strong> When you click an outbound retailer link routed via <code>/api/go</code> (tagged <code>rel="sponsored nofollow noopener"</code>) and complete a purchase, the merchant may pay ErgoAtlas a referral commission at zero additional cost to you.
+          </p>
+          <ul class="ea-list">
+            <li><strong>Deterministic Zero-Pay-to-Play Firewall:</strong> Every 0–100 fit score is computed deterministically in open code from published millimeter travel bounds, load ratings, and desktop thickness—affiliate partnerships or commission rates NEVER enter the scoring formula or ranking order.</li>
+            <li><strong>Explicit walk-away boundaries:</strong> Every model page flags exact body statures and loads where you should walk away, even when an affiliated dealer link is present.</li>
+            <li><strong>Non-affiliated brands scored identically:</strong> Products without referral payouts (such as IKEA MITTZON or regional Japanese direct stores) remain in our benchmark matrix with identical weighting.</li>
+          </ul>
+          <a href="/about/#methodology" class="ea-btn-ghost">Inspect Open Methodology →</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="ea-section" data-track-sec="pricing_comparison">
+      <span class="ea-eyebrow">ACCESS COMPARISON · INDIVIDUALS VS ERGONOMICS CONSULTANTS</span>
+      <h2 class="ea-h2">What You Get at $0 vs Paid Ergonomic Assessments</h2>
+      <div class="ea-table-wrap">
+        <table class="ea-table">
+          <thead>
+            <tr>
+              <th>Capability</th>
+              <th>ErgoAtlas ($0 Forever)</th>
+              <th>Typical Remote Ergonomics Consult ($150–$350)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>BIFMA G1-2013 &amp; ISO 9241-5 Targets</td>
+              <td>Instant (145–208 cm, shoe, weight &amp; proportion adjusted)</td>
+              <td>3–5 day turnaround PDF</td>
+            </tr>
+            <tr>
+              <td>36-Model Mechanical Travel Scoring</td>
+              <td>All 22 chairs + 14 desks scored live (<a href="/gear/">Browse catalog</a>)</td>
+              <td>Usually 2–3 vendor-preferred chairs</td>
+            </tr>
+            <tr>
+              <td>Head-to-Head Model Verdicts</td>
+              <td>18 side-by-side spec deltas (<a href="/compare/">Compare models</a>)</td>
+              <td>Billed hourly</td>
+            </tr>
+            <tr>
+              <td>Height Fit Profiles &amp; 29" Desk Trap Check</td>
+              <td>18 heights 5'0"–6'5" (<a href="/height/">Height guides</a>)</td>
+              <td>Single person only</td>
+            </tr>
+            <tr>
+              <td>Open CC BY 4.0 Data, Embed &amp; MCP API</td>
+              <td>Included free (CSV/JSON + <code>?embed=1</code> + <code>POST /mcp</code> · <a href="/benchmarks/">Dataset</a>)</td>
+              <td>Not included</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="ea-medical-box" role="note" aria-label="Ergonomic engineering reference notice">
+        <span class="ea-eyebrow">ENGINEERING REFERENCE BOUNDARY</span>
+        <p>{MEDICAL_DISCLAIMER}</p>
+      </div>
+    </section>
+  </article>
+</BaseLayout>
+
+<style>
+  .ea-shell { max-width: 66rem; margin: 0 auto; padding: 2.5rem 1.25rem 4.5rem; color: var(--ink); font-family: var(--font-sans); }
+  .ea-section { padding-bottom: 2.5rem; margin-bottom: 2.5rem; border-bottom: 1px solid var(--hairline, var(--border)); }
+  .ea-section:last-child { border-bottom: none; margin-bottom: 0; padding-bottom: 0; }
+  .ea-eyebrow-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; margin-bottom: 0.5rem; }
+  .ea-eyebrow-row .ea-eyebrow { margin-bottom: 0; }
+  .ea-verified-stamp { font-family: var(--font-mono); font-size: 0.66rem; letter-spacing: 0.08em; text-transform: uppercase; padding: 0.2rem 0.55rem; border: 1px solid var(--hairline, var(--border)); background: var(--bg-stage, var(--surface)); color: var(--ink-2, var(--muted)); }
+  .ea-eyebrow { display: block; font-family: var(--font-mono); font-size: 0.68rem; letter-spacing: 0.13em; text-transform: uppercase; color: var(--ink-3, var(--muted)); margin-bottom: 0.5rem; }
+  .ea-h1 { font-family: var(--font-serif, 'Instrument Serif', Georgia, serif); font-size: clamp(2rem, 4vw, 3.1rem); line-height: 1.08; font-weight: 400; letter-spacing: -0.02em; margin: 0 0 1rem; }
+  .ea-h2 { font-family: var(--font-serif, 'Instrument Serif', Georgia, serif); font-size: clamp(1.5rem, 2.6vw, 2.1rem); line-height: 1.15; font-weight: 400; margin: 0 0 1rem; color: var(--ink); }
+  .ea-lead { max-width: 48rem; font-size: 1rem; line-height: 1.65; color: var(--ink-2, var(--muted)); margin: 0; }
+  .ea-lead strong { color: var(--ink); }
+  .ea-link { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
+  .ea-grid-2 { display: grid; grid-template-columns: repeat(1, minmax(0, 1fr)); gap: 1.2rem; }
+  @media (min-width: 768px) { .ea-grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .ea-card { background: var(--bg-stage, var(--surface)); border: 1px solid var(--hairline, var(--border)); padding: 1.5rem; display: flex; flex-direction: column; gap: 0.85rem; }
+  .ea-card-accent { border-top: 3px solid var(--accent); }
+  .ea-card h2 { font-family: var(--font-serif, 'Instrument Serif', Georgia, serif); font-size: 1.6rem; font-weight: 400; margin: 0; color: var(--ink); }
+  .ea-big-price { font-family: var(--font-mono); font-size: 2.4rem; font-weight: 600; color: var(--ink); margin: 0; }
+  .ea-big-price span { font-size: 0.9rem; font-weight: 400; color: var(--ink-3, var(--muted)); }
+  .ea-copy { font-size: 0.9rem; line-height: 1.6; color: var(--ink-2, var(--muted)); margin: 0; }
+  .ea-copy strong { color: var(--ink); }
+  .ea-list { margin: 0; padding-left: 1.15rem; display: grid; gap: 0.5rem; font-size: 0.88rem; line-height: 1.55; color: var(--ink-2, var(--muted)); flex: 1; }
+  .ea-list strong { color: var(--ink); }
+  .ea-table-wrap { overflow-x: auto; border: 1px solid var(--hairline, var(--border)); margin-bottom: 1.4rem; }
+  .ea-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; text-align: left; }
+  .ea-table th, .ea-table td { padding: 0.75rem 0.9rem; border-bottom: 1px solid var(--hairline, var(--border)); color: var(--ink-2, var(--muted)); }
+  .ea-table th { font-family: var(--font-mono); font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--ink-3, var(--muted)); background: var(--bg-stage, var(--surface)); }
+  .ea-table td:first-child { color: var(--ink); font-weight: 500; }
+  .ea-table a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
+  .ea-medical-box { padding: 1.05rem 1.2rem; border: 1px solid var(--hairline, var(--border)); border-left: 3px solid var(--accent); background: var(--bg-stage, var(--surface)); }
+  .ea-medical-box p { font-size: 0.85rem; line-height: 1.6; color: var(--ink-2, var(--muted)); margin: 0; }
+  .ea-btn-primary { display: inline-flex; justify-content: center; padding: 0.7rem 1.2rem; background: var(--accent-btn, #A84422); color: var(--accent-btn-ink, #ffffff); font-size: 0.86rem; font-weight: 600; text-decoration: none; }
+  :global(html[data-theme='noir']) .ea-btn-primary,
+  :global(html[data-theme='dark']) .ea-btn-primary { background: #D96B43; color: #0E0E0D; }
+  .ea-btn-primary:hover { filter: brightness(0.92); }
+  .ea-btn-ghost { display: inline-flex; justify-content: center; padding: 0.7rem 1.2rem; border: 1px solid var(--hairline, var(--border)); color: var(--ink); font-family: var(--font-mono); font-size: 0.78rem; text-decoration: none; }
+  .ea-btn-ghost:hover { border-color: var(--accent); }
+</style>

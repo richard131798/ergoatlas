@@ -1,0 +1,295 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import ErgoStudio from '../components/ErgoStudio.astro';
+import { SITE } from '../config/site';
+import {
+  COMPARISONS,
+  HEIGHT_PROFILES,
+  PRIMARY_STANDARDS,
+  EDITORIAL_LEAD,
+  SPEC_VERIFIED_ISO,
+  computeBiomechanics,
+  getItem,
+} from '../data/ergoData';
+import { REGIONAL_DEALERS } from '../data/i18n';
+
+const title = 'ErgoAtlas — 1:1 Workstation Biomechanics & Fit Atlas';
+const description =
+  '1:1 BIFMA G1-2013 & ISO 9241-5 desk and chair height calculator scored across 36 chairs and standing desks (Aeron, Leap V2, FlexiSpot E7).';
+
+const hreflangLinks = [
+  { lang: 'en', href: `${SITE.url}/` },
+  { lang: 'de', href: `${SITE.url}/de/` },
+  { lang: 'fr', href: `${SITE.url}/fr/` },
+  { lang: 'ja', href: `${SITE.url}/ja/` },
+  { lang: 'x-default', href: `${SITE.url}/` },
+];
+
+const featuredComparisons = COMPARISONS.slice(0, 6).map((c) => ({
+  ...c,
+  winner: getItem(c.winnerSlug),
+}));
+
+const heightCards = HEIGHT_PROFILES.map((p) => {
+  const bio = computeBiomechanics({
+    heightCm: p.heightCm,
+    shoeCm: 2.5,
+    proportion: 'balanced',
+    monitorInches: p.heightCm >= 183 ? 32 : 27,
+    fixedDeskCm: 74,
+  });
+  return { ...p, bio };
+});
+
+const faqs = [
+  {
+    q: 'Why does a standard 74 cm (29-inch) fixed desk cause shoulder tension?',
+    a: 'Under ANSI/BIFMA G1-2013, seated desk surface height must match seated elbow height so forearms stay horizontal with relaxed trapezius muscles. For a 163 cm (5\'4") user wearing sneakers, neutral elbow height is 64.6 cm—meaning a fixed 74 cm desk sits 9.4 cm too high, forcing shoulder shrugging or dangling feet unless you use a 58 cm BIFMA desk or a raised chair with an angled footrest.',
+  },
+  {
+    q: 'What is the exact height cutoff between Herman Miller Aeron Size A, B, and C?',
+    a: 'Use Aeron Size A (37.5 cm low cylinder, 40.6 cm fixed seat depth) below 163 cm (5\'4"). Stay on Size B (40.6–52.1 cm height, 43.2 cm fixed depth) from 163 cm to 182 cm. Move to Size C (47.0 cm fixed depth, 54.6 cm width) at 183 cm (6\'0") and above so the rigid front perimeter rim clears your thighs.',
+  },
+  {
+    q: 'Which standing desks meet ANSI/BIFMA G1-2013 low-height compliance?',
+    a: 'True BIFMA G1-2013 compliance requires a minimum desk elevation of 57.4–58.5 cm (22.6") to support 5th-percentile seated statures without a footrest. The 4 verified passing frames in ErgoAtlas are Uplift V2-Commercial (57.4 cm), Steelcase Solo (57.4 cm), Herman Miller Jarvis Bamboo (58.0 cm), and FlexiSpot E7 (58.0 cm).',
+  },
+  {
+    q: 'How high should the top bezel of a 27" or 32" monitor sit?',
+    a: 'ISO 9241-5 recommends aligning the top edge of the active display 0 to 2.0 cm below seated or standing eye height, holding a neutral 15°–20° downward gaze toward the center of the screen. Place a 27" panel 56–82 cm away and a 32" 4K panel 66–96 cm away to eliminate cervical extension.',
+  },
+  {
+    q: 'When should a buyer skip a 123 cm max-height standing desk?',
+    a: 'At 193 cm (6\'4") wearing shoes, neutral standing elbow height reaches 123.1 cm—exceeding the mechanical ceiling of standard 123 cm frames like the FlexiSpot E7 and Jarvis Bamboo. Tall users 191 cm+ should choose 128.5–132.1 cm frames such as FlexiSpot E7 Pro, Uplift V2, or Branch Standing Desk.',
+  },
+];
+
+const jsonLd = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'WebSite',
+    '@id': `${SITE.url}/#website`,
+    name: SITE.name,
+    url: `${SITE.url}/`,
+    inLanguage: 'en',
+    description,
+    publisher: { '@id': `${SITE.url}/#organization` },
+    dateModified: SPEC_VERIFIED_ISO,
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'Organization',
+    '@id': `${SITE.url}/#editorial-lead`,
+    name: EDITORIAL_LEAD.name,
+    description: `${EDITORIAL_LEAD.role} — ${EDITORIAL_LEAD.bio}`,
+    url: EDITORIAL_LEAD.url,
+    parentOrganization: { '@id': `${SITE.url}/#organization` },
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'WebApplication',
+    name: 'ErgoAtlas 1:1 Workstation Biomechanics Studio',
+    url: `${SITE.url}/`,
+    applicationCategory: 'UtilityApplication',
+    operatingSystem: 'Any (Browser-Local)',
+    inLanguage: 'en',
+    isAccessibleForFree: true,
+    description,
+    author: { '@id': `${SITE.url}/#editorial-lead` },
+    publisher: { '@id': `${SITE.url}/#organization` },
+    dateModified: SPEC_VERIFIED_ISO,
+    offers: {
+      '@type': 'Offer',
+      price: '0',
+      priceCurrency: 'USD',
+    },
+    featureList: [
+      '1:1 proportional seated and standing SVG elevation renderer',
+      'ANSI/BIFMA G1-2013 and ISO 9241-5 anthropometric geometry calculator',
+      '2D Height × Weight Herman Miller Aeron (A/B/C) & Secretlab TITAN Evo (S/R/XL) sizing matrix',
+      'Desktop thickness normalization (0 / 25 / 38 mm) across 14 motorized standing desks',
+      'Canvas Blueprint PNG, 4:5 Social Card, 1:1 Elevation SVG, Markdown Reddit Table, WFH Stipend PDF, and iframe Embed export',
+    ],
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    dateModified: SPEC_VERIFIED_ISO,
+    mainEntity: faqs.map((f) => ({
+      '@type': 'Question',
+      name: f.q,
+      acceptedAnswer: {
+        '@type': 'Answer',
+        text: f.a,
+      },
+    })),
+  },
+];
+---
+
+<BaseLayout
+  title={title}
+  description={description}
+  lang="en"
+  hreflangLinks={hreflangLinks}
+  jsonLd={jsonLd}
+  hideNextSteps={true}
+  pageType="home"
+>
+  <ErgoStudio lang="en" />
+
+  <div class="studio-shell embed-hide">
+    <!-- Head-to-Head Comparisons (Winner-First) -->
+    <section class="atelier-section" data-track-sec="comparisons" aria-label="Curated Hardware Comparisons">
+      <div class="section-head">
+        <div>
+          <div class="section-kicker">18 Mechanical Head-to-Head Verdicts</div>
+          <h2 class="section-title">Flagship Chair &amp; Desk Cutoffs</h2>
+        </div>
+        <a href="/compare/" class="ql-link-btn">View All 18 Comparisons →</a>
+      </div>
+
+      <div class="hairline-grid-2">
+        {featuredComparisons.map((c) => (
+          <article class="hairline-cell flex flex-col justify-between gap-3">
+            <div>
+              <div class="mono text-[10px] uppercase tracking-[0.14em]" style="color:var(--accent)">
+                Winner · {c.winner?.name || c.winnerSlug}
+              </div>
+              <h3 class="mt-1 text-2xl leading-tight">
+                <a href={`/compare/${c.slug}/`} style="color:var(--ink);text-decoration:none">
+                  {c.title}
+                </a>
+              </h3>
+              <p class="mt-2 text-[13px] leading-relaxed" style="color:var(--ink-2)">
+                {c.verdictHeadline}
+              </p>
+            </div>
+            <div class="flex items-center gap-4 flex-wrap pt-1">
+              <a href={`/compare/${c.slug}/`} class="ql-link-btn">Read Spec Verdict →</a>
+              <a
+                href={`/?h=${c.testHeightCm}&model=${c.winnerSlug}#studio`}
+                class="mono text-[10px] uppercase tracking-[0.12em]"
+                style="color:var(--ink-3);text-decoration:none"
+              >
+                Load {c.testHeightCm} cm in Studio
+              </a>
+            </div>
+          </article>
+        ))}
+      </div>
+    </section>
+
+    <!-- 18 Continuous Height Profiles -->
+    <section class="atelier-section" data-track-sec="heights" aria-label="Desk and Chair Height Profiles by Stature">
+      <div class="section-head">
+        <div>
+          <div class="section-kicker">Continuous Stature Ledger · 5'0" to 6'5"</div>
+          <h2 class="section-title">Exact Desk &amp; Chair Geometry by Height</h2>
+        </div>
+        <a href="/height/" class="ql-link-btn">Full 18-Height Chart →</a>
+      </div>
+
+      <div class="height-pill-grid mt-6">
+        {heightCards.map((h) => (
+          <a href={`/height/${h.slug}/`} class="height-pill-cell">
+            <span class="serif text-2xl leading-none">{h.imperialLabel}</span>
+            <span class="mono text-[10px]" style="color:var(--ink-3)">{h.heightCm} cm</span>
+            <span class="mono text-[10px] mt-1.5" style="color:var(--ink-2)">
+              Sit {h.bio.sittingElbowCm} · Stand {h.bio.standingElbowCm}
+            </span>
+          </a>
+        ))}
+      </div>
+    </section>
+
+    <!-- BIFMA G1-2013 & ISO 9241-5 Methodology + Who Should Skip / Walk Away -->
+    <section class="atelier-section" data-track-sec="methodology" aria-label="BIFMA Methodology and Walk-Away Thresholds">
+      <div class="section-head">
+        <div>
+          <div class="section-kicker">BIFMA G1-2013 &amp; ISO 9241-5 Engineering Standard</div>
+          <h2 class="section-title">Calibration Formulas &amp; Walk-Away Cutoffs</h2>
+        </div>
+        <a href="/benchmarks/" class="ql-link-btn">Inspect Full BIFMA Benchmarks →</a>
+      </div>
+
+      <div class="notes-strip mt-6">
+        <div>
+          <div class="note-col-k">01 · BIFMA G1-2013 Formula</div>
+          <p class="note-col-v">
+            ErgoAtlas computes seat pan elevation from <strong>popliteal height (0.246 × stature × leg ratio + footwear)</strong>, subtracts a mandatory <strong>6.0 cm popliteal knee clearance</strong> from buttock-popliteal femur length for seat depth, and adds seated elbow rest height (<strong>0.135 × stature × torso ratio</strong>) to establish exact neutral typing desk height.
+          </p>
+        </div>
+
+        <div>
+          <div class="note-col-k">02 · ISO 9241-5 Optical &amp; Stand Axis</div>
+          <p class="note-col-v">
+            Standing desk elevation tracks standing elbow height (<strong>0.53 × leg + 0.095 × torso + heel</strong>). Primary display top bezels align <strong>2.0 cm below eye height</strong> to hold a 15° downward cervical angle across 24" to 49" viewing arcs—and every hardware row scores strictly against manufacturer millimeter travel limits.
+          </p>
+        </div>
+
+        <div>
+          <div class="note-col-k">03 · Who Should Skip / When to Walk Away</div>
+          <p class="note-col-v">
+            <strong>Under 163 cm barefoot:</strong> walk away from 65 cm minimum-height desks (MAGNUS Pro, IKEA MITTZON) and 44–45 cm gaming chairs. <strong>Cross-legged sitters:</strong> walk away from rigid-rim Herman Miller Aeron frames and buy Embody or Leap V2. <strong>193 cm+ standers:</strong> walk away from 123 cm ceiling desks (E7, Jarvis) and step up to 128–132 cm frames.
+          </p>
+        </div>
+      </div>
+
+      <!-- Primary Ergonomic & Anthropometric Standards Citations -->
+      <div class="mt-10 pt-6" style="border-top:1px solid var(--hairline)">
+        <div class="flex items-baseline justify-between gap-4 flex-wrap">
+          <div class="section-kicker">Primary Standards &amp; Calibration Sources ({PRIMARY_STANDARDS.length})</div>
+          <a href="/about/#methodology" class="ql-link-btn">Read Full Methodology &amp; Editorial Lead →</a>
+        </div>
+        <div class="standards-grid">
+          {PRIMARY_STANDARDS.map((std) => (
+            <a
+              href={std.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              class="standard-chip"
+            >
+              <span class="standard-chip-code">{std.code} ↗</span>
+              <span class="standard-chip-pub">{std.publisher}</span>
+              <span class="standard-chip-scope">{std.scope}</span>
+            </a>
+          ))}
+        </div>
+      </div>
+
+      <!-- Concise FAQ Ledger -->
+      <div class="mt-10 pt-6" style="border-top:1px solid var(--hairline)">
+        <div class="section-kicker">Biomechanical Reference Q&amp;A</div>
+        <div class="hairline-grid-2 mt-3">
+          {faqs.map((f) => (
+            <div class="hairline-cell">
+              <h3 class="text-xl leading-snug" style="color:var(--ink)">{f.q}</h3>
+              <p class="mt-2 text-[13px] leading-relaxed" style="color:var(--ink-2)">{f.a}</p>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <!-- US Direct Authorized Retailers -->
+      <div class="mt-10 pt-6" style="border-top:1px solid var(--hairline)">
+        <div class="flex items-baseline justify-between gap-4 flex-wrap mb-4">
+          <div class="section-kicker">Authorized North American Direct Retailers</div>
+          <a href="/gear/" class="ql-link-btn">Browse All 36 Spec Plates →</a>
+        </div>
+        <div class="flex flex-wrap gap-2.5">
+          {REGIONAL_DEALERS.en.map((d) => (
+            <a
+              href={`/api/go?p=${encodeURIComponent(d.slug)}&pos=hub_dealers`}
+              target="_blank"
+              rel="sponsored nofollow noopener"
+              class="ql-btn"
+            >
+              {d.name} · {d.badge}
+            </a>
+          ))}
+        </div>
+      </div>
+    </section>
+  </div>
+</BaseLayout>

@@ -1,0 +1,1990 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { SITE } from '../../config/site';
+import {
+  ERGO_ITEMS,
+  COMPARISONS,
+  HEIGHT_PROFILES,
+  WORKBENCH_BOUNDS,
+  PROPORTION_INVERSE_FACTOR,
+  EDITORIAL_LEAD,
+  PRIMARY_STANDARDS,
+  SPEC_VERIFIED_DATE,
+  SPEC_VERIFIED_ISO,
+  MEDICAL_DISCLAIMER,
+  computeBiomechanics,
+  scoreItemFit,
+  getEffectiveDeskRange,
+  cmToInches,
+  formatCmIn,
+  formatHeightImperial,
+  formatPrice,
+  type ErgonomicItem,
+} from '../../data/ergoData';
+import { REGIONAL_DEALERS } from '../../data/i18n';
+
+export function getStaticPaths() {
+  return ERGO_ITEMS.map((item) => ({
+    params: { slug: item.slug },
+    props: { item },
+  }));
+}
+
+interface Props {
+  item: ErgonomicItem;
+}
+
+const { item } = Astro.props;
+const isChair = item.category === 'chair';
+const effectiveDesk = !isChair ? getEffectiveDeskRange(item, 2.5) : null;
+const isFrameOnlyDesk = !isChair && item.deskSpecBasis === 'frame-only';
+
+// Strict <= 60 char title (accounting for BaseLayout appending ' | ErgoAtlas' when length <= 48 and no SITE.name)
+const rawTitle = `${item.name}: Specs & Fit`;
+const pageTitle =
+  rawTitle.length <= 48
+    ? `${rawTitle} | ErgoAtlas`
+    : rawTitle.length <= 60
+      ? rawTitle
+      : `${item.name.replace('Remastered ', '')}: Specs & Fit`;
+
+// Strict <= 155 char meta description
+const rawDesc = isChair
+  ? `${item.name}: ${item.seatHeightMinCm}–${item.seatHeightMaxCm} cm seat lift, ${item.seatDepthMinCm === item.seatDepthMaxCm ? `${item.seatDepthMinCm} cm fixed` : `${item.seatDepthMinCm}–${item.seatDepthMaxCm} cm`} depth, ${item.warrantyYears}-yr warranty. 7-height BIFMA fit.`
+  : `${item.name}: ${effectiveDesk!.minCm}–${effectiveDesk!.maxCm} cm surface lift, ${item.maxLoadKg} kg load, ${item.desktopDepthCm} cm depth, ${item.warrantyYears}-yr warranty. BIFMA fit.`;
+const pageDesc = rawDesc.length <= 155 ? rawDesc : rawDesc.slice(0, 152).replace(/\s+\S*$/, '') + '…';
+
+// Compute safe midHeight strictly inside WORKBENCH_BOUNDS (zero silent clamping)
+const midHeight = isChair
+  ? Math.max(
+      WORKBENCH_BOUNDS.heightMinCm,
+      Math.min(
+        WORKBENCH_BOUNDS.heightMaxCm,
+        Math.round(((item.fitHeightMinCm ?? 160) + (item.fitHeightMaxCm ?? 190)) / 2)
+      )
+    )
+  : item.bifmaCompliant
+    ? 163
+    : (item.deskHeightMaxCm ?? 125) >= 128
+      ? 191
+      : 175;
+
+const initialWeightKg = WORKBENCH_BOUNDS.defaultWeightKg;
+const initialBio = computeBiomechanics({
+  heightCm: midHeight,
+  weightKg: initialWeightKg,
+  shoeCm: 2.5,
+  proportion: 'balanced',
+  monitorInches: midHeight >= 183 ? 32 : 27,
+  fixedDeskCm: 74,
+  desktopThicknessCm: 2.5,
+});
+const initialFit = scoreItemFit(item, initialBio);
+
+function statusLabel(status: 'exact' | 'marginal' | 'mismatch'): string {
+  if (status === 'exact') return 'EXACT FIT';
+  if (status === 'marginal') return 'WORKABLE';
+  return 'MISMATCH';
+}
+
+// 7 canonical benchmark heights across 5'1" .. 6'5"
+const BENCHMARK_HEIGHTS = [
+  { imperial: `5'1"`, cm: 155, slug: '5-ft-1-desk-height' },
+  { imperial: `5'4"`, cm: 163, slug: '5-ft-4-desk-height' },
+  { imperial: `5'7"`, cm: 170, slug: '5-ft-7-desk-height' },
+  { imperial: `5'10"`, cm: 178, slug: '5-ft-10-desk-height' },
+  { imperial: `6'1"`, cm: 185, slug: '6-ft-1-desk-height' },
+  { imperial: `6'4"`, cm: 193, slug: '6-ft-4-desk-height' },
+  { imperial: `6'5"`, cm: 196, slug: '6-ft-5-desk-height' },
+];
+
+const fitMatrix = BENCHMARK_HEIGHTS.map((bh) => {
+  const bio = computeBiomechanics({
+    heightCm: bh.cm,
+    weightKg: initialWeightKg,
+    shoeCm: 2.5,
+    proportion: 'balanced',
+    monitorInches: bh.cm >= 183 ? 32 : 27,
+    fixedDeskCm: 74,
+    desktopThicknessCm: 2.5,
+  });
+  const fit = scoreItemFit(item, bio);
+  const hasHeightPage = Boolean(bh.slug && HEIGHT_PROFILES.some((p) => p.slug === bh.slug));
+  return { ...bh, bio, fit, hasHeightPage };
+});
+
+const relatedComparisons = COMPARISONS.filter(
+  (c) => c.leftSlug === item.slug || c.rightSlug === item.slug
+);
+
+const peerItems = ERGO_ITEMS.filter(
+  (other) => other.category === item.category && other.slug !== item.slug
+)
+  .sort((a, b) => Math.abs(a.priceUsd - item.priceUsd) - Math.abs(b.priceUsd - item.priceUsd))
+  .slice(0, 4);
+
+// Lookup primary US dealer label + regional dealer links with clean fallbacks
+const allDealers = [
+  ...REGIONAL_DEALERS.en,
+  ...REGIONAL_DEALERS.de,
+  ...REGIONAL_DEALERS.fr,
+  ...REGIONAL_DEALERS.ja,
+];
+
+const DEALER_FALLBACKS: Record<string, { name: string; badge: string }> = {
+  'herman-miller-de': { name: 'Herman Miller DE', badge: 'EU Official Store · 12-Yr Warranty' },
+  'herman-miller-fr': { name: 'Herman Miller FR', badge: 'Official EU Store · 12-Yr Warranty' },
+  'steelcase-de': { name: 'Steelcase DE', badge: 'Official EU Direct · 12-Yr Warranty' },
+  'steelcase-fr': { name: 'Steelcase FR', badge: 'Official EU Direct · 12-Yr Warranty' },
+  'haworth-eu': { name: 'Haworth EU', badge: 'Official European Store · 12-Yr' },
+  'interstuhl-fr': { name: 'Interstuhl FR', badge: 'Made in Germany · EN 1335' },
+  'secretlab-jp': { name: 'Secretlab JP', badge: 'Japan Official Store · Local Stock' },
+  'okamura-global': { name: 'Okamura Global', badge: 'Authorized International Dealer' },
+  vitra: { name: 'Vitra Official', badge: 'Swiss Architectural Direct' },
+  humanscale: { name: 'Humanscale Store', badge: '15-Yr Official Commercial Warranty' },
+  ikea: { name: 'IKEA Official', badge: 'Local Showroom & 10-Yr Guarantee' },
+  autonomous: { name: 'Autonomous Store', badge: 'Direct Store · 7-Yr Warranty' },
+};
+
+function resolveDealer(slug: string, fallbackRegion: string): { name: string; badge: string; ctaLabel?: string } {
+  const found = allDealers.find((d) => d.slug === slug);
+  if (found) return { name: found.name, badge: found.badge, ctaLabel: found.ctaLabel };
+  const fb = DEALER_FALLBACKS[slug];
+  if (fb) return fb;
+  const cleanName = slug
+    .split('-')
+    .map((w) => (w.length <= 2 ? w.toUpperCase() : w.charAt(0).toUpperCase() + w.slice(1)))
+    .join(' ');
+  return { name: cleanName, badge: fallbackRegion };
+}
+
+const primaryDealer = resolveDealer(item.dealerSlug, 'Authorized Dealer');
+
+const regionalDealerCards = [
+  { regionCode: 'us', region: 'US · USD', slug: item.regionalDealers.us, price: formatPrice(item, 'en') },
+  { regionCode: 'de', region: 'DE · EUR', slug: item.regionalDealers.de, price: formatPrice(item, 'de') },
+  { regionCode: 'fr', region: 'FR · EUR', slug: item.regionalDealers.fr, price: formatPrice(item, 'fr') },
+  { regionCode: 'jp', region: 'JP · JPY', slug: item.regionalDealers.jp, price: formatPrice(item, 'ja') },
+].map((rd) => {
+  const meta = resolveDealer(rd.slug, rd.region);
+  const shipsUsDirect = item.regionalAvailability === 'us-direct' && rd.regionCode !== 'us';
+  return {
+    ...rd,
+    name: meta.name,
+    badge: meta.badge,
+    shipsUsDirect,
+  };
+});
+
+// Client spec payload for live interactive fit bar
+const clientSpec = {
+  slug: item.slug,
+  name: item.name,
+  category: item.category,
+  maxLoadKg: item.maxLoadKg,
+  seatHeightMinCm: item.seatHeightMinCm ?? 40,
+  seatHeightMaxCm: item.seatHeightMaxCm ?? 52,
+  seatDepthMinCm: item.seatDepthMinCm ?? 41,
+  seatDepthMaxCm: item.seatDepthMaxCm ?? 46,
+  armrestMinCm: item.armrestMinCm ?? 17,
+  armrestMaxCm: item.armrestMaxCm ?? 28,
+  fitHeightMinCm: item.fitHeightMinCm ?? 155,
+  fitHeightMaxCm: item.fitHeightMaxCm ?? 195,
+  deskHeightMinCm: item.deskHeightMinCm ?? 62,
+  deskHeightMaxCm: item.deskHeightMaxCm ?? 125,
+  deskSpecBasis: item.deskSpecBasis ?? 'with-25mm-top',
+  effectiveDeskMinCm: effectiveDesk ? effectiveDesk.minCm : 62,
+  effectiveDeskMaxCm: effectiveDesk ? effectiveDesk.maxCm : 125,
+  desktopDepthCm: item.desktopDepthCm ?? 75,
+  proportionInverseFactor: PROPORTION_INVERSE_FACTOR,
+};
+
+// Concrete spec-grounded FAQ entries (zero fabricated ratings)
+const faqEntries = isChair
+  ? [
+      {
+        q: `What height range fits the ${item.name} cleanly?`,
+        a: `Manufacturer and BIFMA G1-2013 travel bounds (${item.seatHeightMinCm}–${item.seatHeightMaxCm} cm seat lift, ${item.seatDepthMinCm === item.seatDepthMaxCm ? `${item.seatDepthMinCm} cm fixed pan` : `${item.seatDepthMinCm}–${item.seatDepthMaxCm} cm sliding pan`}) fit users from ${item.fitHeightMinCm} cm to ${item.fitHeightMaxCm} cm. ${item.idealFor}`,
+      },
+      {
+        q: `Who should skip the ${item.name}?`,
+        a: item.walkAwayWhen,
+      },
+      {
+        q: `What is the warranty and weight rating on the ${item.name}?`,
+        a: `The ${item.name} carries a ${item.warrantyYears}-year commercial warranty and a ${item.maxLoadKg} kg (${Math.round(item.maxLoadKg * 2.20462)} lb) structural load rating, retailing around ${formatPrice(item, 'en')} in the US.`,
+      },
+    ]
+  : [
+      {
+        q: `Does the ${item.name} pass ANSI/BIFMA G1-2013 low-height ergonomics?`,
+        a: item.bifmaCompliant
+          ? `Yes. The ${item.name} drops to ${item.deskHeightMinCm} cm (${cmToInches(item.deskHeightMinCm ?? 58)}") ${isFrameOnlyDesk ? `frame-only (${effectiveDesk!.minCm} cm with a 25 mm top)` : 'including its 25 mm top'} and rises to ${effectiveDesk!.maxCm} cm effective surface height, clearing ANSI/BIFMA G1-2013 seated elbow targets for petite users without a keyboard tray.`
+          : `No. Its ${effectiveDesk!.minCm} cm effective surface minimum (${item.deskHeightMinCm} cm published ${isFrameOnlyDesk ? 'frame-only' : 'with 25 mm top'}) sits above the 58 cm BIFMA G1 petite floor, though its ${effectiveDesk!.maxCm} cm maximum lift serves average-to-tall standers well.`,
+      },
+      {
+        q: `Who should skip the ${item.name}?`,
+        a: item.walkAwayWhen,
+      },
+      {
+        q: `What payload, depth, and warranty does the ${item.name} carry?`,
+        a: `It lifts up to ${item.maxLoadKg} kg (${Math.round(item.maxLoadKg * 2.20462)} lb) across ${item.frameColumns} columns (${item.stageCount}-stage), pairs with a ${item.desktopDepthCm} cm (${cmToInches(item.desktopDepthCm ?? 75)}") standard top depth, and carries a ${item.warrantyYears}-year warranty.`,
+      },
+    ];
+
+const productAdditionalProps = isChair
+  ? [
+      {
+        '@type': 'PropertyValue',
+        name: 'Seat Height Travel',
+        value: `${Math.round((item.seatHeightMinCm ?? 40) * 10)}–${Math.round((item.seatHeightMaxCm ?? 52) * 10)} mm (${item.seatHeightMinCm}–${item.seatHeightMaxCm} cm)`,
+      },
+      {
+        '@type': 'PropertyValue',
+        name: 'Seat Depth Range',
+        value:
+          item.seatDepthMinCm === item.seatDepthMaxCm
+            ? `${Math.round((item.seatDepthMinCm ?? 43) * 10)} mm fixed (${item.seatDepthMinCm} cm)`
+            : `${Math.round((item.seatDepthMinCm ?? 40) * 10)}–${Math.round((item.seatDepthMaxCm ?? 47) * 10)} mm sliding`,
+      },
+      {
+        '@type': 'PropertyValue',
+        name: 'Armrest Vertical Stroke',
+        value: `${Math.round((item.armrestMinCm ?? 17) * 10)}–${Math.round((item.armrestMaxCm ?? 28) * 10)} mm`,
+      },
+      {
+        '@type': 'PropertyValue',
+        name: 'Structural Load Rating',
+        value: `${item.maxLoadKg} kg`,
+      },
+      {
+        '@type': 'PropertyValue',
+        name: 'Factory Warranty',
+        value: `${item.warrantyYears} years`,
+      },
+    ]
+  : [
+      {
+        '@type': 'PropertyValue',
+        name: 'Effective Surface Height Travel (25 mm Top)',
+        value: `${Math.round(effectiveDesk!.minCm * 10)}–${Math.round(effectiveDesk!.maxCm * 10)} mm (${effectiveDesk!.minCm}–${effectiveDesk!.maxCm} cm)`,
+      },
+      {
+        '@type': 'PropertyValue',
+        name: 'Published Manufacturer Spec Basis',
+        value: `${item.deskHeightMinCm}–${item.deskHeightMaxCm} cm (${isFrameOnlyDesk ? 'frame-only' : 'with 25 mm top'})`,
+      },
+      {
+        '@type': 'PropertyValue',
+        name: 'Standard Desktop Depth',
+        value: `${Math.round((item.desktopDepthCm ?? 75) * 10)} mm (${item.desktopDepthCm} cm)`,
+      },
+      {
+        '@type': 'PropertyValue',
+        name: 'Structural Load Rating',
+        value: `${item.maxLoadKg} kg`,
+      },
+      {
+        '@type': 'PropertyValue',
+        name: 'Factory Warranty',
+        value: `${item.warrantyYears} years`,
+      },
+    ];
+
+const productLd = {
+  '@context': 'https://schema.org',
+  '@type': 'Product',
+  name: item.name,
+  sku: item.slug,
+  description: item.tagline,
+  url: `${SITE.url}/gear/${item.slug}/`,
+  image: `${SITE.url}/og/gear-${item.slug}.png`,
+  category: isChair ? 'Ergonomic Office Chair' : 'Electric Height-Adjustable Standing Desk',
+  brand: {
+    '@type': 'Brand',
+    name: item.brand,
+  },
+  additionalProperty: productAdditionalProps,
+  offers: [
+    {
+      '@type': 'Offer',
+      priceCurrency: 'USD',
+      price: item.priceUsd,
+      availability: 'https://schema.org/InStock',
+      url: `${SITE.url}/gear/${item.slug}/`,
+    },
+    {
+      '@type': 'Offer',
+      priceCurrency: 'EUR',
+      price: item.priceEur,
+      availability: 'https://schema.org/InStock',
+      url: `${SITE.url}/gear/${item.slug}/`,
+    },
+    {
+      '@type': 'Offer',
+      priceCurrency: 'JPY',
+      price: item.priceJpy,
+      availability: 'https://schema.org/InStock',
+      url: `${SITE.url}/gear/${item.slug}/`,
+    },
+  ],
+};
+
+const techArticleLd = {
+  '@context': 'https://schema.org',
+  '@type': 'TechArticle',
+  headline: pageTitle,
+  description: pageDesc,
+  url: `${SITE.url}/gear/${item.slug}/`,
+  image: `${SITE.url}/og/gear-${item.slug}.png`,
+  datePublished: '2026-01-15',
+  dateModified: SPEC_VERIFIED_ISO,
+  author: {
+    '@type': 'Organization',
+    name: EDITORIAL_LEAD.name,
+    jobTitle: EDITORIAL_LEAD.role,
+    url: EDITORIAL_LEAD.url,
+  },
+  reviewedBy: {
+    '@type': 'Organization',
+    name: EDITORIAL_LEAD.org,
+    url: `${SITE.url}/about/`,
+  },
+  publisher: { '@type': 'Organization', name: SITE.name, url: SITE.url },
+  citation: PRIMARY_STANDARDS.map((s) => s.url),
+  about: {
+    '@type': 'Thing',
+    name: item.name,
+    description: item.tagline,
+  },
+};
+
+const faqLd = {
+  '@context': 'https://schema.org',
+  '@type': 'FAQPage',
+  mainEntity: faqEntries.map((f) => ({
+    '@type': 'Question',
+    name: f.q,
+    acceptedAnswer: { '@type': 'Answer', text: f.a },
+  })),
+};
+
+const breadcrumbLd = {
+  '@context': 'https://schema.org',
+  '@type': 'BreadcrumbList',
+  itemListElement: [
+    { '@type': 'ListItem', position: 1, name: 'Home', item: `${SITE.url}/` },
+    { '@type': 'ListItem', position: 2, name: '36 Specs', item: `${SITE.url}/gear/` },
+    { '@type': 'ListItem', position: 3, name: item.name, item: `${SITE.url}/gear/${item.slug}/` },
+  ],
+};
+
+const keyStandards = PRIMARY_STANDARDS.slice(0, 4);
+---
+
+<BaseLayout
+  title={pageTitle}
+  description={pageDesc}
+  canonical={`${SITE.url}/gear/${item.slug}/`}
+  ogImage={`${SITE.url}/og/gear-${item.slug}.png`}
+  pageType="gear-detail"
+  jsonLd={[productLd, techArticleLd, faqLd, breadcrumbLd]}
+>
+  <article class="ea-shell">
+    <nav aria-label="Breadcrumb" class="ea-crumb">
+      <a href="/">Studio</a>
+      <span>/</span>
+      <a href="/gear/">36 Specs</a>
+      <span>/</span>
+      <span aria-current="page">{item.name}</span>
+    </nav>
+
+    <section class="ea-section ea-hero" data-track-sec="gear_hero">
+      <div class="ea-meta-line">
+        <span>{item.brand}</span>
+        <span>·</span>
+        <span>{isChair ? `ERGONOMIC CHAIR${item.sizeCode && item.sizeCode !== 'Std' ? ` · SIZE ${item.sizeCode}` : ''}` : `STANDING DESK · ${item.frameColumns}-LEG ${item.stageCount}-STAGE`}</span>
+        {!isChair && (
+          <>
+            <span>·</span>
+            <span class={item.bifmaCompliant ? 'ea-badge-ok' : 'ea-badge-warn'}>
+              {item.bifmaCompliant ? 'BIFMA G1-2013 PASS' : 'NON-BIFMA FLOOR'}
+            </span>
+          </>
+        )}
+        <span>·</span>
+        <span class="ea-verified-stamp">Spec Sheet Verified: {SPEC_VERIFIED_DATE}</span>
+      </div>
+
+      <h1 class="ea-h1">{item.name}</h1>
+      <p class="ea-tagline">{item.tagline}</p>
+      <p class="ea-intro">{item.uniqueIntro}</p>
+
+      <div class="ea-stat-row">
+        {isChair ? (
+          <>
+            <div class="ea-stat">
+              <span class="ea-stat-k">Seat Height Travel</span>
+              <span class="ea-stat-v">{item.seatHeightMinCm}–{item.seatHeightMaxCm} cm</span>
+              <span class="ea-stat-s">{cmToInches(item.seatHeightMinCm ?? 40)}"–{cmToInches(item.seatHeightMaxCm ?? 52)}"</span>
+            </div>
+            <div class="ea-stat">
+              <span class="ea-stat-k">Seat Depth</span>
+              <span class="ea-stat-v">
+                {item.seatDepthMinCm === item.seatDepthMaxCm
+                  ? `${item.seatDepthMinCm} cm`
+                  : `${item.seatDepthMinCm}–${item.seatDepthMaxCm} cm`}
+              </span>
+              <span class="ea-stat-s">
+                {item.seatDepthMinCm === item.seatDepthMaxCm ? 'Fixed pan' : 'Sliding pan'}
+              </span>
+            </div>
+            <div class="ea-stat">
+              <span class="ea-stat-k">Stature Envelope</span>
+              <span class="ea-stat-v">{item.fitHeightMinCm}–{item.fitHeightMaxCm} cm</span>
+              <span class="ea-stat-s">{item.maxLoadKg} kg · {item.warrantyYears}-yr warranty</span>
+            </div>
+            <div class="ea-stat">
+              <span class="ea-stat-k">Street Reference</span>
+              <span class="ea-stat-v">{formatPrice(item, 'en')}</span>
+              <span class="ea-stat-s">{formatPrice(item, 'de')} · {formatPrice(item, 'ja')}</span>
+            </div>
+          </>
+        ) : (
+          <>
+            <div class="ea-stat">
+              <span class="ea-stat-k">Surface Range (25 mm Top)</span>
+              <span class="ea-stat-v">{effectiveDesk!.minCm}–{effectiveDesk!.maxCm} cm</span>
+              <span class="ea-stat-s">
+                {isFrameOnlyDesk
+                  ? `Frame spec: ${item.deskHeightMinCm}–${item.deskHeightMaxCm} cm`
+                  : `${cmToInches(effectiveDesk!.minCm)}"–${cmToInches(effectiveDesk!.maxCm)}" incl. top`}
+              </span>
+            </div>
+            <div class="ea-stat">
+              <span class="ea-stat-k">Frame &amp; Payload</span>
+              <span class="ea-stat-v">{item.maxLoadKg} kg</span>
+              <span class="ea-stat-s">{item.frameColumns}-leg · {item.stageCount}-stage lift</span>
+            </div>
+            <div class="ea-stat">
+              <span class="ea-stat-k">Optical Depth</span>
+              <span class="ea-stat-v">{item.desktopDepthCm} cm</span>
+              <span class="ea-stat-s">{cmToInches(item.desktopDepthCm ?? 75)}" · {item.warrantyYears}-yr warranty</span>
+            </div>
+            <div class="ea-stat">
+              <span class="ea-stat-k">Street Reference</span>
+              <span class="ea-stat-v">{formatPrice(item, 'en')}</span>
+              <span class="ea-stat-s">{formatPrice(item, 'de')} · {formatPrice(item, 'ja')}</span>
+            </div>
+          </>
+        )}
+      </div>
+
+      <p class="ea-disclosure ea-disclosure-top">
+        Affiliate disclosure: Outbound dealer links via <code>/api/go</code> may earn a commission at zero extra cost to you. Fit scores are computed solely from manufacturer millimeter specs.
+      </p>
+
+      <div class="ea-cta-bar">
+        <a href={`/?h=${midHeight}&model=${item.slug}#studio`} class="ea-btn-primary">
+          Test {item.name} in 1:1 Studio →
+        </a>
+        <a
+          href={`/api/go?p=${item.dealerSlug}&q=${item.slug}&pos=gear_hero`}
+          target="_blank"
+          rel="sponsored nofollow noopener"
+          class="ea-btn-dealer"
+        >
+          {primaryDealer.ctaLabel ? primaryDealer.ctaLabel : `Check Live Price at ${primaryDealer.name} →`}
+        </a>
+      </div>
+    </section>
+
+    <section class="ea-section" data-track-sec="gear_live_fit">
+      <div class="ea-fit-bar">
+        <div class="ea-fit-bar-head">
+          <div>
+            <span class="ea-eyebrow">INTERACTIVE ANTHROPOMETRIC FIT CHECK · BIFMA G1-2013</span>
+            <h2 class="ea-h2 ea-fit-title">Check Your Exact Fit on the {item.name}</h2>
+          </div>
+          <button
+            type="button"
+            id="eaFitUnitToggle"
+            class="ea-unit-btn"
+            aria-pressed="false"
+            title="Switch between metric (cm/kg) and imperial (ft-in/lb)"
+          >
+            Units: CM / KG
+          </button>
+        </div>
+
+        <div class="ea-fit-controls">
+          <div class="ea-fit-field ea-fit-field-range">
+            <div class="ea-fit-label-row">
+              <label for="eaFitHeight">Standing Height</label>
+              <output id="eaFitHeightOut" for="eaFitHeight" class="ea-fit-output">
+                {midHeight} cm ({formatHeightImperial(midHeight)})
+              </output>
+            </div>
+            <input
+              id="eaFitHeight"
+              name="fit_height_cm"
+              type="range"
+              min={WORKBENCH_BOUNDS.heightMinCm}
+              max={WORKBENCH_BOUNDS.heightMaxCm}
+              step="1"
+              value={midHeight}
+              class="ea-range-input"
+            />
+            <div class="ea-range-ticks">
+              <span>145 cm (4'9")</span>
+              <span>175 cm (5'9")</span>
+              <span>208 cm (6'10")</span>
+            </div>
+          </div>
+
+          <div class="ea-fit-field">
+            <span class="ea-field-label">Footwear Offset</span>
+            <div class="ea-seg-group" role="group" aria-label="Footwear height offset">
+              <button type="button" class="ea-seg-btn" data-shoe="0" aria-pressed="false">Barefoot</button>
+              <button type="button" class="ea-seg-btn is-active" data-shoe="2.5" aria-pressed="true">Sneakers +2.5 cm</button>
+              <button type="button" class="ea-seg-btn" data-shoe="3.5" aria-pressed="false">Boots +3.5 cm</button>
+            </div>
+          </div>
+
+          <div class="ea-fit-field ea-fit-field-weight">
+            <label for="eaFitWeight" id="eaFitWeightLabel">Body Weight (kg)</label>
+            <div class="ea-weight-row">
+              <input
+                id="eaFitWeight"
+                name="fit_weight_kg"
+                type="number"
+                min={WORKBENCH_BOUNDS.weightMinKg}
+                max={WORKBENCH_BOUNDS.weightMaxKg}
+                step="1"
+                value={initialWeightKg}
+                class="ea-num-input"
+              />
+              <span id="eaFitWeightEquiv" class="ea-weight-equiv">
+                {Math.round(initialWeightKg * 2.20462)} lb · Max {item.maxLoadKg} kg
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <div class="ea-fit-result" aria-live="polite">
+          <div class="ea-fit-score-block">
+            <span id="eaFitScoreVal" class="ea-fit-score-num">{initialFit.score}/100</span>
+            <span id="eaFitBadge" class={`ea-status ea-status-${initialFit.status}`}>
+              {statusLabel(initialFit.status)}
+            </span>
+          </div>
+          <div class="ea-fit-verdict-block">
+            <p id="eaFitPrimaryDelta" class="ea-fit-primary">{initialFit.deltas[0]}</p>
+            <p id="eaFitSecondaryDelta" class="ea-fit-secondary">
+              {initialFit.deltas[1] || (isChair ? `Load check: ${initialWeightKg} kg / ${item.maxLoadKg} kg max.` : `25 mm desktop surface normalized: ${effectiveDesk!.minCm}–${effectiveDesk!.maxCm} cm.`)}
+            </p>
+          </div>
+          <a
+            id="eaFitStudioLink"
+            href={`/?h=${midHeight}&shoe=2.5&w=${initialWeightKg}&model=${item.slug}#studio`}
+            class="ea-btn-primary ea-fit-cta"
+          >
+            Open Full 1:1 SVG with My Height →
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <section class="ea-section" data-track-sec="gear_walk_away">
+      <div class="ea-dual-callout">
+        <div class="ea-callout-box ea-callout-ideal">
+          <span class="ea-eyebrow">VERIFIED IDEAL PROFILE</span>
+          <h2 class="ea-h2">Who Fits Best</h2>
+          <p>{item.idealFor}</p>
+          <p class="ea-fit-note"><strong>Calibration note:</strong> {item.fitNotes}</p>
+        </div>
+        <div class="ea-callout-box ea-callout-skip">
+          <span class="ea-eyebrow">WHO SHOULD SKIP · HARD BOUNDARIES</span>
+          <h2 class="ea-h2">Who Should Skip / When to Walk Away</h2>
+          <p>{item.walkAwayWhen}</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="ea-section" data-track-sec="gear_field_notes">
+      <div class="ea-section-head">
+        <div>
+          <span class="ea-eyebrow">OWNERSHIP REALITY &amp; CALIBRATION PROVENANCE</span>
+          <h2 class="ea-h2">Ownership &amp; Field Notes</h2>
+        </div>
+        <span class="ea-verified-stamp">Spec Sheet Verified: {SPEC_VERIFIED_DATE}</span>
+      </div>
+
+      <div class="ea-field-grid">
+        <div class="ea-field-card">
+          <span class="ea-eyebrow">RETURN POLICY &amp; FEES</span>
+          <h3>Trial Window &amp; Freight Terms</h3>
+          <p>{item.fieldNotes.returnPolicy}</p>
+        </div>
+        <div class="ea-field-card">
+          <span class="ea-eyebrow">ASSEMBLY &amp; SHIPPING WEIGHT</span>
+          <h3>Carton Mass &amp; Build Time</h3>
+          <p>{item.fieldNotes.assemblyNote}</p>
+        </div>
+        <div class="ea-field-card">
+          <span class="ea-eyebrow">LONG-TERM WEAR &amp; QUIRKS</span>
+          <h3>Mechanical Aging Notes</h3>
+          <p>{item.fieldNotes.wearQuirk}</p>
+        </div>
+      </div>
+
+      <div class="ea-provenance-bar">
+        <div class="ea-prov-row">
+          <span class="ea-prov-label">Official Manufacturer Reference:</span>
+          <a
+            href={item.fieldNotes.specSourceUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            class="ea-prov-link"
+          >
+            {item.fieldNotes.specSourceLabel} ↗
+          </a>
+        </div>
+        <div class="ea-prov-row">
+          <span class="ea-prov-label">Primary Normative Standards:</span>
+          <div class="ea-std-pills">
+            {keyStandards.map((std) => (
+              <a
+                href={std.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                class="ea-std-pill"
+                title={std.title}
+              >
+                {std.code} ↗
+              </a>
+            ))}
+          </div>
+        </div>
+        <p class="ea-editorial-note">
+          Verified by <a href="/about/#editorial-board">{EDITORIAL_LEAD.name}</a> ({EDITORIAL_LEAD.role}, {EDITORIAL_LEAD.org}). {MEDICAL_DISCLAIMER}
+        </p>
+      </div>
+    </section>
+
+    <section class="ea-section" data-track-sec="gear_height_matrix">
+      <div class="ea-section-head">
+        <div>
+          <span class="ea-eyebrow">LIVE BIFMA G1-2013 &amp; ISO 9241-5 MATRIX</span>
+          <h2 class="ea-h2">7-Height Mechanical Compatibility Table</h2>
+        </div>
+        <a href={`/?h=${midHeight}&model=${item.slug}#studio`} class="ea-inline-link">
+          Adjust footwear &amp; proportion in Studio →
+        </a>
+      </div>
+      <p class="ea-subcopy">
+        Computed with standard +2.5 cm indoor footwear, 75 kg body weight, 25 mm desktop thickness normalization, and balanced femur-to-torso proportion. Each delta reports exact clearance against published travel limits.
+      </p>
+
+      <div class="ea-table-wrap">
+        <table class="ea-table">
+          <thead>
+            <tr>
+              <th>Height</th>
+              <th>{isChair ? 'Target Seat / Depth' : 'Sit / Stand Target'}</th>
+              <th>Score</th>
+              <th>Verdict</th>
+              <th>Primary Mechanical Delta</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            {fitMatrix.map((row) => (
+              <tr>
+                <td class="ea-mono-cell">
+                  {row.hasHeightPage ? (
+                    <a href={`/height/${row.slug}/`} class="ea-table-link">
+                      {row.imperial} ({row.cm} cm)
+                    </a>
+                  ) : (
+                    <span>{row.imperial} ({row.cm} cm)</span>
+                  )}
+                </td>
+                <td class="ea-mono-cell">
+                  {isChair
+                    ? `${row.bio.poplitealHeightCm} cm / ${row.bio.buttockPoplitealCm} cm`
+                    : `${row.bio.sittingElbowCm} cm / ${row.bio.standingElbowCm} cm`}
+                </td>
+                <td class="ea-mono-cell"><strong>{row.fit.score}/100</strong></td>
+                <td>
+                  <span class={`ea-status ea-status-${row.fit.status}`}>
+                    {statusLabel(row.fit.status)}
+                  </span>
+                </td>
+                <td class="ea-delta-cell">{row.fit.deltas[0]}</td>
+                <td>
+                  <a href={`/?h=${row.cm}&model=${item.slug}#studio`} class="ea-mini-link">
+                    Simulate →
+                  </a>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="ea-section" data-track-sec="gear_spec_ledger">
+      <span class="ea-eyebrow">MANUFACTURER SPECIFICATION LEDGER</span>
+      <h2 class="ea-h2">Full Mechanical Sheet</h2>
+      <div class="ea-table-wrap">
+        <table class="ea-table ea-kv-table">
+          <tbody>
+            <tr>
+              <th>Model &amp; Brand</th>
+              <td>{item.name} ({item.brand})</td>
+            </tr>
+            <tr>
+              <th>Category</th>
+              <td>{isChair ? 'Ergonomic Task Chair' : 'Electric Height-Adjustable Standing Desk'}</td>
+            </tr>
+            {isChair ? (
+              <>
+                <tr>
+                  <th>Seat Pan Height Travel</th>
+                  <td class="ea-mono-cell">
+                    {formatCmIn(item.seatHeightMinCm ?? 40)} to {formatCmIn(item.seatHeightMaxCm ?? 52)}
+                  </td>
+                </tr>
+                <tr>
+                  <th>Seat Depth Range</th>
+                  <td class="ea-mono-cell">
+                    {item.seatDepthMinCm === item.seatDepthMaxCm
+                      ? `${formatCmIn(item.seatDepthMinCm ?? 43)} (Fixed)`
+                      : `${formatCmIn(item.seatDepthMinCm ?? 40)} to ${formatCmIn(item.seatDepthMaxCm ?? 47)} (Sliding)`}
+                  </td>
+                </tr>
+                <tr>
+                  <th>Armrest Vertical Stroke</th>
+                  <td class="ea-mono-cell">
+                    {formatCmIn(item.armrestMinCm ?? 17)} to {formatCmIn(item.armrestMaxCm ?? 28)} above seat pan
+                  </td>
+                </tr>
+                <tr>
+                  <th>Lumbar Architecture</th>
+                  <td>{item.lumbarType}</td>
+                </tr>
+                <tr>
+                  <th>Recline Kinematics</th>
+                  <td>{item.reclineMechanism}</td>
+                </tr>
+                <tr>
+                  <th>Manufacturer Stature Band</th>
+                  <td class="ea-mono-cell">{item.fitHeightMinCm}–{item.fitHeightMaxCm} cm</td>
+                </tr>
+              </>
+            ) : (
+              <>
+                <tr>
+                  <th>Effective Surface Range (25 mm Top)</th>
+                  <td class="ea-mono-cell">
+                    {formatCmIn(effectiveDesk!.minCm)} to {formatCmIn(effectiveDesk!.maxCm)}
+                  </td>
+                </tr>
+                <tr>
+                  <th>Published Spec Basis</th>
+                  <td class="ea-mono-cell">
+                    {formatCmIn(item.deskHeightMinCm ?? 60)} to {formatCmIn(item.deskHeightMaxCm ?? 125)} ({isFrameOnlyDesk ? 'Frame-Only' : 'Includes 25 mm Top'})
+                  </td>
+                </tr>
+                <tr>
+                  <th>Column Architecture</th>
+                  <td class="ea-mono-cell">{item.frameColumns} Columns · {item.stageCount}-Stage Telescopic Lift</td>
+                </tr>
+                <tr>
+                  <th>Standard Desktop Depth</th>
+                  <td class="ea-mono-cell">{formatCmIn(item.desktopDepthCm ?? 75)}</td>
+                </tr>
+                <tr>
+                  <th>ANSI/BIFMA G1-2013 Floor</th>
+                  <td>{item.bifmaCompliant ? 'Compliant (drops to ≤ 58.0 cm)' : 'Non-compliant (> 58.0 cm minimum height)'}</td>
+                </tr>
+              </>
+            )}
+            <tr>
+              <th>Structural Load Rating</th>
+              <td class="ea-mono-cell">{item.maxLoadKg} kg ({Math.round(item.maxLoadKg * 2.20462)} lb)</td>
+            </tr>
+            <tr>
+              <th>Factory Warranty</th>
+              <td class="ea-mono-cell">{item.warrantyYears} Years</td>
+            </tr>
+            <tr>
+              <th>Regional Reference Pricing</th>
+              <td class="ea-mono-cell">US {formatPrice(item, 'en')} · EU {formatPrice(item, 'de')} · JP {formatPrice(item, 'ja')}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="ea-section" data-track-sec="gear_regional_dealers">
+      <span class="ea-eyebrow">AUTHORIZED REGIONAL AVAILABILITY</span>
+      <h2 class="ea-h2">Check Verified Regional Retailers</h2>
+      <div class="ea-dealer-grid">
+        {regionalDealerCards.map((rd) => (
+          <a
+            href={`/api/go?p=${rd.slug}&q=${item.slug}&pos=gear_regional`}
+            target="_blank"
+            rel="sponsored nofollow noopener"
+            class="ea-dealer-card"
+          >
+            <div class="ea-dealer-head">
+              <span class="ea-eyebrow">{rd.region}</span>
+              <span class="ea-mono-price">{rd.price}</span>
+            </div>
+            <div class="ea-dealer-title-row">
+              <strong>{rd.name}</strong>
+              {rd.shipsUsDirect && <span class="ea-ship-badge">Ships US/Direct</span>}
+            </div>
+            <span class="ea-dealer-sub">{rd.badge}</span>
+            <span class="ea-dealer-cta">Check Live Price at {rd.name} →</span>
+          </a>
+        ))}
+      </div>
+    </section>
+
+    {relatedComparisons.length > 0 && (
+      <section class="ea-section" data-track-sec="gear_comparisons">
+        <span class="ea-eyebrow">HEAD-TO-HEAD VERDICTS</span>
+        <h2 class="ea-h2">Direct Comparisons Featuring {item.name}</h2>
+        <div class="ea-rel-grid">
+          {relatedComparisons.map((comp) => (
+            <a href={`/compare/${comp.slug}/`} class="ea-rel-card">
+              <h3>{comp.title} →</h3>
+              <p>{comp.verdictHeadline}</p>
+            </a>
+          ))}
+        </div>
+      </section>
+    )}
+
+    <section class="ea-section" data-track-sec="gear_faq">
+      <span class="ea-eyebrow">TECHNICAL FAQ</span>
+      <h2 class="ea-h2">Frequently Asked Engineering Questions</h2>
+      <div class="ea-faq-list">
+        {faqEntries.map((f) => (
+          <div class="ea-faq-item">
+            <h3>{f.q}</h3>
+            <p>{f.a}</p>
+          </div>
+        ))}
+      </div>
+    </section>
+
+    <section class="ea-section" data-track-sec="gear_peers">
+      <div class="ea-section-head">
+        <div>
+          <span class="ea-eyebrow">CLOSEST PRICE &amp; CLASS PEERS</span>
+          <h2 class="ea-h2">Compare Nearby {isChair ? 'Chairs' : 'Standing Desks'}</h2>
+        </div>
+        <a href="/gear/" class="ea-inline-link">Browse all 36 models →</a>
+      </div>
+      <div class="ea-peer-grid">
+        {peerItems.map((peer) => (
+          <a href={`/gear/${peer.slug}/`} class="ea-peer-card">
+            <span class="ea-eyebrow">{peer.brand} · {formatPrice(peer, 'en')}</span>
+            <h3>{peer.name}</h3>
+            <p>
+              {isChair
+                ? `${peer.seatHeightMinCm}–${peer.seatHeightMaxCm} cm seat · ${peer.warrantyYears}-yr warranty`
+                : `${getEffectiveDeskRange(peer, 2.5).minCm}–${getEffectiveDeskRange(peer, 2.5).maxCm} cm surface · ${peer.maxLoadKg} kg load`}
+            </p>
+          </a>
+        ))}
+      </div>
+    </section>
+  </article>
+
+  <script type="application/json" id="eaGearSpecData" set:html={JSON.stringify(clientSpec)} />
+</BaseLayout>
+
+<script is:inline>
+  (function () {
+    var specEl = document.getElementById('eaGearSpecData');
+    if (!specEl) return;
+    var spec;
+    try {
+      spec = JSON.parse(specEl.textContent || '{}');
+    } catch (_) {
+      return;
+    }
+
+    var heightInput = document.getElementById('eaFitHeight');
+    var heightOut = document.getElementById('eaFitHeightOut');
+    var weightInput = document.getElementById('eaFitWeight');
+    var weightLabel = document.getElementById('eaFitWeightLabel');
+    var weightEquiv = document.getElementById('eaFitWeightEquiv');
+    var unitBtn = document.getElementById('eaFitUnitToggle');
+    var shoeBtns = Array.prototype.slice.call(document.querySelectorAll('.ea-seg-btn[data-shoe]'));
+    var scoreValEl = document.getElementById('eaFitScoreVal');
+    var badgeEl = document.getElementById('eaFitBadge');
+    var primaryEl = document.getElementById('eaFitPrimaryDelta');
+    var secondaryEl = document.getElementById('eaFitSecondaryDelta');
+    var studioLink = document.getElementById('eaFitStudioLink');
+
+    var shoeCm = 2.5;
+    var useImperial = false;
+
+    try {
+      if (window.localStorage && window.localStorage.getItem('ea_units') === 'in') {
+        useImperial = true;
+      }
+    } catch (_) {}
+
+    function r1(n) {
+      return Math.round(n * 10) / 10;
+    }
+
+    function fmtImperialHeight(cm) {
+      var totalIn = Math.round(cm / 2.54);
+      var ft = Math.floor(totalIn / 12);
+      var inch = totalIn % 12;
+      return ft + "'" + inch + '"';
+    }
+
+    function fmtLen(cm) {
+      return useImperial ? r1(cm / 2.54) + '"' : r1(cm) + ' cm';
+    }
+
+    function syncUnitUI() {
+      if (unitBtn) {
+        unitBtn.textContent = useImperial ? 'Units: IN / LB' : 'Units: CM / KG';
+        unitBtn.setAttribute('aria-pressed', useImperial ? 'true' : 'false');
+      }
+      if (weightLabel) {
+        weightLabel.textContent = useImperial ? 'Body Weight (kg · lb shown)' : 'Body Weight (kg)';
+      }
+    }
+
+    function syncShoeUI() {
+      shoeBtns.forEach(function (b) {
+        var act = Number(b.getAttribute('data-shoe')) === shoeCm;
+        b.classList.toggle('is-active', act);
+        b.setAttribute('aria-pressed', act ? 'true' : 'false');
+      });
+    }
+
+    (function hydrateFromQuery() {
+      try {
+        var qs = new URLSearchParams(window.location.search);
+        var rawH = qs.get('h');
+        if (rawH !== null && rawH !== '') {
+          var qh = Number(rawH);
+          if (isFinite(qh) && heightInput) {
+            heightInput.value = String(Math.max(145, Math.min(208, Math.round(qh))));
+          }
+        }
+        var rawW = qs.get('w');
+        if (rawW === null || rawW === '') rawW = qs.get('weight');
+        if (rawW !== null && rawW !== '') {
+          var qw = Number(rawW);
+          if (isFinite(qw) && weightInput) {
+            weightInput.value = String(Math.max(40, Math.min(180, Math.round(qw))));
+          }
+        }
+        var qShoe = qs.get('shoe');
+        if (qShoe === '0' || qShoe === '2.5' || qShoe === '3.5') {
+          shoeCm = Number(qShoe);
+        }
+        var qUnit = (qs.get('unit') || '').toLowerCase();
+        if (qUnit === 'in') useImperial = true;
+        else if (qUnit === 'cm') useImperial = false;
+      } catch (_) {}
+    })();
+
+    function computeFit() {
+      var h = Math.max(145, Math.min(208, Number(heightInput ? heightInput.value : 175) || 175));
+      var rawW = Number(weightInput ? weightInput.value : 75);
+      var w = Math.max(40, Math.min(180, isFinite(rawW) && rawW > 0 ? Math.round(rawW) : 75));
+
+      if (heightOut) {
+        heightOut.textContent = useImperial
+          ? fmtImperialHeight(h) + ' (' + h + ' cm)'
+          : h + ' cm (' + fmtImperialHeight(h) + ')';
+      }
+      if (weightEquiv) {
+        var lb = Math.round(w * 2.20462);
+        var maxLb = Math.round(spec.maxLoadKg * 2.20462);
+        weightEquiv.textContent = useImperial
+          ? lb + ' lb · Max ' + maxLb + ' lb (' + spec.maxLoadKg + ' kg)'
+          : lb + ' lb · Max ' + spec.maxLoadKg + ' kg';
+      }
+
+      var legFactor = 1.0;
+      var torsoFactor = 1.0;
+      var popliteal = r1(h * 0.246 * legFactor + shoeCm);
+      var buttockPop = r1(h * 0.285 * legFactor - 6.0);
+      var sitElbowRest = r1(h * 0.135 * torsoFactor);
+      var sitElbow = r1(popliteal + sitElbowRest);
+      var standElbow = r1(h * (0.53 * legFactor + 0.095 * torsoFactor) + shoeCm);
+      var viewMin = h >= 183 ? 66 : 56;
+
+      var aeronRec =
+        (h <= 162 && w <= 68) || (h <= 157 && w <= 75)
+          ? 'A'
+          : h >= 183 || w >= 105 || (h >= 178 && w >= 95)
+            ? 'C'
+            : 'B';
+      var secretlabRec =
+        h <= 169 && w <= 90
+          ? 'S'
+          : h >= 190 || w > 100 || (h >= 181 && w >= 95)
+            ? 'XL'
+            : 'R';
+      var aeronMap = { 'herman-miller-aeron-a': 'A', 'herman-miller-aeron-b': 'B', 'herman-miller-aeron-c': 'C' };
+      var aeronRank = { A: 0, B: 1, C: 2 };
+      var secretlabMap = { 'secretlab-titan-evo-s': 'S', 'secretlab-titan-evo-r': 'R', 'secretlab-titan-evo-xl': 'XL' };
+      var secretlabRank = { S: 0, R: 1, XL: 2 };
+
+      var penalty = 0;
+      var loadExceeded = false;
+      var sizeMismatchCap = null;
+      var sizeMismatchSteps = 0;
+      var matched2dSku = false;
+      var deltas = [];
+
+      if (spec.category === 'chair') {
+        if (w > spec.maxLoadKg) {
+          loadExceeded = true;
+          var overKg = r1(w - spec.maxLoadKg);
+          penalty += 65;
+          deltas.push('Weight (' + w + ' kg) exceeds ' + spec.maxLoadKg + ' kg chair load limit by ' + overKg + ' kg.');
+        }
+
+        var aeronSku = aeronMap[spec.slug];
+        if (aeronSku) {
+          if (aeronSku === aeronRec) {
+            matched2dSku = true;
+          } else {
+            sizeMismatchSteps = Math.abs(aeronRank[aeronSku] - aeronRank[aeronRec]);
+            var aDir = aeronRank[aeronSku] < aeronRank[aeronRec] ? 'undersized' : 'oversized';
+            penalty += sizeMismatchSteps >= 2 ? 62 : 24;
+            sizeMismatchCap = sizeMismatchSteps >= 2 ? 38 : 62;
+            deltas.push('2D Height × Weight matrix recommends Aeron Size ' + aeronRec + ' (' + h + ' cm / ' + w + ' kg) — Size ' + aeronSku + ' seat width/depth is ' + aDir + '.');
+          }
+        }
+
+        var secretlabSku = secretlabMap[spec.slug];
+        if (secretlabSku) {
+          if (secretlabSku === secretlabRec) {
+            matched2dSku = true;
+          } else {
+            sizeMismatchSteps = Math.abs(secretlabRank[secretlabSku] - secretlabRank[secretlabRec]);
+            var sDir = secretlabRank[secretlabSku] < secretlabRank[secretlabRec] ? 'undersized' : 'oversized';
+            penalty += sizeMismatchSteps >= 2 ? 62 : 24;
+            sizeMismatchCap = sizeMismatchSteps >= 2 ? 38 : 62;
+            deltas.push('2D Height × Weight matrix recommends TITAN Evo Size ' + secretlabRec + ' (' + h + ' cm / ' + w + ' kg) — Size ' + secretlabSku + ' seat width/depth is ' + sDir + '.');
+          }
+        }
+
+        if (popliteal < spec.seatHeightMinCm) {
+          var diffLow = r1(spec.seatHeightMinCm - popliteal);
+          penalty += Math.min(45, Math.round(diffLow * 12));
+          deltas.push('Seat min (' + fmtLen(spec.seatHeightMinCm) + ') sits ' + Math.round(diffLow * 10) + ' mm above your ' + fmtLen(popliteal) + ' target — footrest needed.');
+        } else if (popliteal > spec.seatHeightMaxCm) {
+          var diffHigh = r1(popliteal - spec.seatHeightMaxCm);
+          penalty += Math.min(45, Math.round(diffHigh * 12));
+          deltas.push('Seat max (' + fmtLen(spec.seatHeightMaxCm) + ') stops ' + Math.round(diffHigh * 10) + ' mm short of your ' + fmtLen(popliteal) + ' target.');
+        } else {
+          var clrLow = Math.round((popliteal - spec.seatHeightMinCm) * 10);
+          var clrHigh = Math.round((spec.seatHeightMaxCm - popliteal) * 10);
+          deltas.push('Seat height (' + fmtLen(popliteal) + ') clears travel cleanly (+' + clrLow + ' mm above floor, ' + clrHigh + ' mm headroom).');
+        }
+
+        if (buttockPop < spec.seatDepthMinCm - 1.5) {
+          var dOver = r1(spec.seatDepthMinCm - buttockPop);
+          penalty += Math.min(38, Math.round(dOver * 8));
+          deltas.push('Seat depth min (' + fmtLen(spec.seatDepthMinCm) + ') runs ' + Math.round(dOver * 10) + ' mm too deep for your ' + fmtLen(buttockPop) + ' femur target.');
+        } else if (buttockPop > spec.seatDepthMaxCm + 2.0) {
+          var dShort = r1(buttockPop - spec.seatDepthMaxCm);
+          penalty += Math.min(30, Math.round(dShort * 6));
+          deltas.push('Seat depth max (' + fmtLen(spec.seatDepthMaxCm) + ') runs ' + Math.round(dShort * 10) + ' mm short of your ' + fmtLen(buttockPop) + ' thigh target.');
+        } else {
+          deltas.push('Seat depth target (' + fmtLen(buttockPop) + ') fits inside ' + fmtLen(spec.seatDepthMinCm) + (spec.seatDepthMinCm === spec.seatDepthMaxCm ? ' fixed pan.' : '–' + fmtLen(spec.seatDepthMaxCm) + ' slider.'));
+        }
+
+        if (sitElbowRest < spec.armrestMinCm) {
+          penalty += Math.min(18, Math.round(r1(spec.armrestMinCm - sitElbowRest) * 6));
+        } else if (sitElbowRest > spec.armrestMaxCm) {
+          penalty += Math.min(18, Math.round(r1(sitElbowRest - spec.armrestMaxCm) * 6));
+        }
+
+        if (!matched2dSku) {
+          if (h < spec.fitHeightMinCm) {
+            penalty += Math.min(25, Math.round(spec.fitHeightMinCm - h) * 2);
+          } else if (h > spec.fitHeightMaxCm) {
+            penalty += Math.min(25, Math.round(h - spec.fitHeightMaxCm) * 2);
+          }
+        }
+      } else {
+        var dMin = spec.effectiveDeskMinCm;
+        var dMax = spec.effectiveDeskMaxCm;
+
+        if (sitElbow < dMin) {
+          var sDiff = r1(dMin - sitElbow);
+          penalty += Math.min(50, Math.round(sDiff * 9));
+          deltas.push('Effective surface min (' + fmtLen(dMin) + ' w/ 25 mm top) sits ' + Math.round(sDiff * 10) + ' mm above your ' + fmtLen(sitElbow) + ' seated elbow.');
+        } else {
+          deltas.push('Seated elbow (' + fmtLen(sitElbow) + ') clears ' + fmtLen(dMin) + ' effective surface min by +' + Math.round((sitElbow - dMin) * 10) + ' mm.');
+        }
+
+        if (standElbow > dMax) {
+          var stDiff = r1(standElbow - dMax);
+          penalty += Math.min(50, Math.round(stDiff * 9));
+          deltas.push('Effective surface max (' + fmtLen(dMax) + ' w/ 25 mm top) stops ' + Math.round(stDiff * 10) + ' mm below your ' + fmtLen(standElbow) + ' standing elbow.');
+        } else {
+          deltas.push('Standing elbow (' + fmtLen(standElbow) + ') stays ' + Math.round((dMax - standElbow) * 10) + ' mm inside ' + fmtLen(dMax) + ' max ceiling.');
+        }
+
+        if (spec.desktopDepthCm < viewMin) {
+          penalty += Math.min(16, Math.round(r1(viewMin - spec.desktopDepthCm) * 2));
+        }
+      }
+
+      var score = Math.max(5, Math.min(100, 100 - penalty));
+      if (sizeMismatchCap !== null) score = Math.min(score, sizeMismatchCap);
+      if (loadExceeded) score = Math.min(score, 35);
+      var status = (loadExceeded || sizeMismatchSteps >= 2) ? 'mismatch' : score >= 82 ? 'exact' : score >= 58 ? 'marginal' : 'mismatch';
+      var label = status === 'exact' ? 'EXACT FIT' : status === 'marginal' ? 'WORKABLE' : 'MISMATCH';
+
+      if (scoreValEl) scoreValEl.textContent = score + '/100';
+      if (badgeEl) {
+        badgeEl.textContent = label;
+        badgeEl.className = 'ea-status ea-status-' + status;
+      }
+      if (primaryEl) primaryEl.textContent = deltas[0] || '';
+      if (secondaryEl) secondaryEl.textContent = deltas[1] || ('Rated load capacity: ' + spec.maxLoadKg + ' kg.');
+      if (studioLink) {
+        studioLink.setAttribute('href', '/?h=' + h + '&shoe=' + shoeCm + '&w=' + w + '&model=' + spec.slug + '#studio');
+      }
+    }
+
+    if (heightInput) heightInput.addEventListener('input', computeFit);
+    if (weightInput) weightInput.addEventListener('input', computeFit);
+
+    shoeBtns.forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        shoeCm = Number(btn.getAttribute('data-shoe')) || 0;
+        syncShoeUI();
+        computeFit();
+      });
+    });
+
+    if (unitBtn) {
+      unitBtn.addEventListener('click', function () {
+        useImperial = !useImperial;
+        try {
+          if (window.localStorage) {
+            window.localStorage.setItem('ea_units', useImperial ? 'in' : 'cm');
+          }
+        } catch (_) {}
+        syncUnitUI();
+        computeFit();
+      });
+    }
+
+    syncShoeUI();
+    syncUnitUI();
+    computeFit();
+  })();
+</script>
+
+<style>
+  .ea-shell {
+    max-width: 72rem;
+    margin: 0 auto;
+    padding: 2rem 1.25rem 4.5rem;
+    color: var(--ink);
+    font-family: var(--font-sans);
+  }
+  .ea-crumb {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    color: var(--ink-3, var(--muted));
+    margin-bottom: 1.5rem;
+  }
+  .ea-crumb a {
+    color: var(--ink-2, var(--muted));
+    text-decoration: none;
+  }
+  .ea-crumb a:hover {
+    color: var(--accent);
+  }
+  .ea-section {
+    padding-bottom: 2.5rem;
+    margin-bottom: 2.5rem;
+    border-bottom: 1px solid var(--hairline, var(--border));
+  }
+  .ea-section:last-child {
+    border-bottom: none;
+    margin-bottom: 0;
+    padding-bottom: 0;
+  }
+  .ea-meta-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    color: var(--ink-3, var(--muted));
+    margin-bottom: 0.75rem;
+  }
+  .ea-verified-stamp {
+    display: inline-block;
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    padding: 0.16rem 0.5rem;
+    border: 1px solid var(--hairline, var(--border));
+    background: var(--bg-stage, var(--surface));
+    color: var(--ink-2, var(--muted));
+  }
+  :global(html[data-theme='noir']) .ea-verified-stamp,
+  :global(html[data-theme='dark']) .ea-verified-stamp {
+    border-color: rgba(255, 255, 255, 0.18);
+    color: #d4d4d0;
+  }
+  .ea-badge-ok,
+  .ea-badge-warn {
+    padding: 0.15rem 0.45rem;
+    border-radius: 2px;
+    font-weight: 600;
+  }
+  .ea-badge-ok {
+    color: #15803d;
+    background: color-mix(in srgb, #16a34a 14%, transparent);
+  }
+  .ea-badge-warn {
+    color: #b45309;
+    background: color-mix(in srgb, #d97706 14%, transparent);
+  }
+  :global(html[data-theme='noir']) .ea-badge-ok,
+  :global(html[data-theme='dark']) .ea-badge-ok {
+    color: #4ade80;
+    background: rgba(74, 222, 128, 0.16);
+  }
+  :global(html[data-theme='noir']) .ea-badge-warn,
+  :global(html[data-theme='dark']) .ea-badge-warn {
+    color: #fbbf24;
+    background: rgba(251, 191, 36, 0.16);
+  }
+  .ea-h1 {
+    font-family: var(--font-serif, 'Instrument Serif', Georgia, serif);
+    font-size: clamp(2rem, 4.2vw, 3.25rem);
+    line-height: 1.08;
+    font-weight: 400;
+    letter-spacing: -0.02em;
+    margin: 0 0 0.75rem;
+    color: var(--ink);
+  }
+  .ea-h2 {
+    font-family: var(--font-serif, 'Instrument Serif', Georgia, serif);
+    font-size: clamp(1.5rem, 2.5vw, 2.05rem);
+    font-weight: 400;
+    line-height: 1.15;
+    margin: 0.35rem 0 0.9rem;
+    color: var(--ink);
+  }
+  .ea-eyebrow {
+    display: block;
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    letter-spacing: 0.13em;
+    text-transform: uppercase;
+    color: var(--ink-3, var(--muted));
+  }
+  .ea-tagline {
+    font-size: 1.08rem;
+    font-weight: 500;
+    color: var(--ink);
+    margin: 0 0 0.85rem;
+  }
+  .ea-intro {
+    max-width: 52rem;
+    font-size: 0.98rem;
+    line-height: 1.7;
+    color: var(--ink-2, var(--muted));
+    margin: 0 0 1.6rem;
+  }
+  .ea-stat-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.8rem;
+    margin-bottom: 1.35rem;
+  }
+  @media (min-width: 768px) {
+    .ea-stat-row {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+  }
+  .ea-stat {
+    background: var(--bg-stage, var(--surface));
+    border: 1px solid var(--hairline, var(--border));
+    padding: 0.95rem 1rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+  }
+  .ea-stat-k {
+    font-family: var(--font-mono);
+    font-size: 0.66rem;
+    text-transform: uppercase;
+    letter-spacing: 0.09em;
+    color: var(--ink-3, var(--muted));
+  }
+  .ea-stat-v {
+    font-family: var(--font-mono);
+    font-size: 1.2rem;
+    font-weight: 600;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+  }
+  .ea-stat-s {
+    font-size: 0.76rem;
+    color: var(--ink-2, var(--muted));
+  }
+  .ea-disclosure {
+    font-size: 0.76rem;
+    line-height: 1.5;
+    color: var(--ink-3, var(--muted));
+    margin: 0;
+  }
+  .ea-disclosure-top {
+    margin: 0 0 0.75rem;
+  }
+  .ea-cta-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+  }
+  .ea-btn-primary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0.75rem 1.25rem;
+    background: var(--accent-btn, #A84422);
+    color: var(--accent-btn-ink, #ffffff);
+    font-size: 0.88rem;
+    font-weight: 600;
+    text-decoration: none;
+    border: none;
+    cursor: pointer;
+  }
+  :global(html[data-theme='noir']) .ea-btn-primary,
+  :global(html[data-theme='dark']) .ea-btn-primary {
+    background: #D96B43;
+    color: #0E0E0D;
+  }
+  .ea-btn-primary:hover {
+    filter: brightness(0.92);
+  }
+  .ea-btn-dealer {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0.75rem 1.25rem;
+    background: var(--bg-stage, var(--surface));
+    border: 1px solid var(--ink);
+    color: var(--ink);
+    font-size: 0.88rem;
+    font-weight: 600;
+    text-decoration: none;
+  }
+  .ea-btn-dealer:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  /* Interactive Fit Mini-Bar */
+  .ea-fit-bar {
+    background: var(--bg-stage, var(--surface));
+    border: 1px solid var(--hairline, var(--border));
+    border-top: 3px solid var(--accent);
+    padding: 1.25rem;
+  }
+  .ea-fit-bar-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-bottom: 1rem;
+  }
+  .ea-fit-title {
+    margin-bottom: 0;
+  }
+  .ea-unit-btn {
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    padding: 0.42rem 0.75rem;
+    background: var(--bg);
+    color: var(--ink);
+    border: 1px solid var(--hairline, var(--border));
+    cursor: pointer;
+  }
+  .ea-unit-btn:hover {
+    border-color: var(--accent);
+  }
+  .ea-fit-controls {
+    display: grid;
+    grid-template-columns: repeat(1, minmax(0, 1fr));
+    gap: 1rem;
+    margin-bottom: 1.1rem;
+  }
+  @media (min-width: 860px) {
+    .ea-fit-controls {
+      grid-template-columns: 1.35fr 1.25fr 0.9fr;
+      align-items: end;
+    }
+  }
+  .ea-fit-field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+    min-width: 0;
+  }
+  .ea-fit-label-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 0.5rem;
+  }
+  .ea-fit-field label,
+  .ea-field-label {
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--ink-3, var(--muted));
+  }
+  .ea-fit-output {
+    font-family: var(--font-mono);
+    font-size: 0.84rem;
+    font-weight: 600;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+  }
+  .ea-range-input {
+    width: 100%;
+    accent-color: var(--accent);
+    cursor: pointer;
+  }
+  .ea-range-ticks {
+    display: flex;
+    justify-content: space-between;
+    font-family: var(--font-mono);
+    font-size: 0.65rem;
+    color: var(--ink-3, var(--muted));
+  }
+  .ea-seg-group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+  }
+  .ea-seg-btn {
+    flex: 1 1 auto;
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    padding: 0.45rem 0.55rem;
+    background: var(--bg);
+    color: var(--ink-2, var(--muted));
+    border: 1px solid var(--hairline, var(--border));
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .ea-seg-btn.is-active,
+  .ea-seg-btn:hover {
+    border-color: var(--accent);
+    color: var(--ink);
+    background: color-mix(in srgb, var(--accent) 14%, transparent);
+  }
+  .ea-weight-row {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+  }
+  .ea-num-input {
+    width: 5.25rem;
+    padding: 0.45rem 0.55rem;
+    font-family: var(--font-mono);
+    font-size: 0.86rem;
+    background: var(--bg);
+    color: var(--ink);
+    border: 1px solid var(--hairline, var(--border));
+  }
+  .ea-weight-equiv {
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    color: var(--ink-3, var(--muted));
+    font-variant-numeric: tabular-nums;
+  }
+  .ea-fit-result {
+    display: grid;
+    grid-template-columns: repeat(1, minmax(0, 1fr));
+    gap: 0.85rem;
+    padding: 1rem;
+    background: var(--bg);
+    border: 1px solid var(--hairline, var(--border));
+    align-items: center;
+  }
+  @media (min-width: 860px) {
+    .ea-fit-result {
+      grid-template-columns: auto 1fr auto;
+    }
+  }
+  .ea-fit-score-block {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+  }
+  .ea-fit-score-num {
+    font-family: var(--font-mono);
+    font-size: 1.5rem;
+    font-weight: 700;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+  }
+  .ea-fit-verdict-block {
+    min-width: 0;
+  }
+  .ea-fit-primary {
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: var(--ink);
+    margin: 0 0 0.2rem;
+    line-height: 1.45;
+  }
+  .ea-fit-secondary {
+    font-size: 0.82rem;
+    color: var(--ink-2, var(--muted));
+    margin: 0;
+    line-height: 1.45;
+  }
+  .ea-fit-cta {
+    font-size: 0.8rem;
+    padding: 0.65rem 1rem;
+    white-space: nowrap;
+  }
+
+  /* Field Notes & Provenance */
+  .ea-field-grid {
+    display: grid;
+    grid-template-columns: repeat(1, minmax(0, 1fr));
+    gap: 0.9rem;
+    margin-bottom: 1.1rem;
+  }
+  @media (min-width: 768px) {
+    .ea-field-grid {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+  .ea-field-card {
+    background: var(--bg-stage, var(--surface));
+    border: 1px solid var(--hairline, var(--border));
+    padding: 1.15rem;
+  }
+  .ea-field-card h3 {
+    font-family: var(--font-serif, 'Instrument Serif', Georgia, serif);
+    font-size: 1.28rem;
+    font-weight: 400;
+    color: var(--ink);
+    margin: 0.3rem 0 0.5rem;
+  }
+  .ea-field-card p {
+    font-size: 0.87rem;
+    line-height: 1.6;
+    color: var(--ink-2, var(--muted));
+    margin: 0;
+  }
+  .ea-provenance-bar {
+    background: var(--bg-stage, var(--surface));
+    border: 1px solid var(--hairline, var(--border));
+    padding: 1rem 1.15rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.7rem;
+  }
+  .ea-prov-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.55rem;
+  }
+  .ea-prov-label {
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--ink-3, var(--muted));
+  }
+  .ea-prov-link {
+    font-family: var(--font-mono);
+    font-size: 0.78rem;
+    color: var(--accent);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+  .ea-std-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+  }
+  .ea-std-pill {
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    padding: 0.22rem 0.55rem;
+    border: 1px solid var(--hairline, var(--border));
+    background: var(--bg);
+    color: var(--ink);
+    text-decoration: none;
+  }
+  .ea-std-pill:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+  .ea-editorial-note {
+    font-size: 0.75rem;
+    line-height: 1.55;
+    color: var(--ink-3, var(--muted));
+    margin: 0.15rem 0 0;
+    padding-top: 0.65rem;
+    border-top: 1px solid var(--hairline, var(--border));
+  }
+  .ea-editorial-note a {
+    color: var(--ink);
+    text-decoration: underline;
+  }
+
+  .ea-dual-callout {
+    display: grid;
+    grid-template-columns: repeat(1, minmax(0, 1fr));
+    gap: 1rem;
+  }
+  @media (min-width: 768px) {
+    .ea-dual-callout {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  .ea-callout-box {
+    background: var(--bg-stage, var(--surface));
+    border: 1px solid var(--hairline, var(--border));
+    padding: 1.35rem;
+  }
+  .ea-callout-skip {
+    border-left: 3px solid var(--accent);
+  }
+  .ea-callout-box p {
+    font-size: 0.92rem;
+    line-height: 1.65;
+    color: var(--ink-2, var(--muted));
+    margin: 0;
+  }
+  .ea-fit-note {
+    margin-top: 0.75rem !important;
+    padding-top: 0.75rem;
+    border-top: 1px solid var(--hairline, var(--border));
+    font-size: 0.84rem !important;
+  }
+  .ea-fit-note strong {
+    color: var(--ink);
+  }
+  .ea-section-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-bottom: 0.65rem;
+  }
+  .ea-inline-link {
+    font-family: var(--font-mono);
+    font-size: 0.76rem;
+    color: var(--accent);
+    text-decoration: none;
+    margin-bottom: 0.9rem;
+  }
+  .ea-inline-link:hover {
+    text-decoration: underline;
+  }
+  .ea-subcopy {
+    font-size: 0.88rem;
+    line-height: 1.6;
+    color: var(--ink-2, var(--muted));
+    margin: 0 0 1.25rem;
+  }
+  .ea-table-wrap {
+    overflow-x: auto;
+    border: 1px solid var(--hairline, var(--border));
+    background: var(--bg-stage, var(--surface));
+  }
+  .ea-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.84rem;
+    text-align: left;
+  }
+  .ea-table th {
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--ink-3, var(--muted));
+    padding: 0.75rem 0.9rem;
+    border-bottom: 1px solid var(--hairline, var(--border));
+    white-space: nowrap;
+  }
+  .ea-table td {
+    padding: 0.75rem 0.9rem;
+    border-bottom: 1px solid var(--hairline, var(--border));
+    color: var(--ink-2, var(--muted));
+    vertical-align: top;
+  }
+  .ea-table tr:last-child td,
+  .ea-table tr:last-child th {
+    border-bottom: none;
+  }
+  .ea-kv-table th {
+    width: 34%;
+    color: var(--ink);
+    font-weight: 600;
+    border-right: 1px solid var(--hairline, var(--border));
+  }
+  .ea-mono-cell {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    color: var(--ink) !important;
+    white-space: nowrap;
+  }
+  .ea-delta-cell {
+    min-width: 15rem;
+    line-height: 1.45;
+  }
+  .ea-table-link,
+  .ea-mini-link {
+    color: var(--ink);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+  .ea-mini-link {
+    font-family: var(--font-mono);
+    font-size: 0.74rem;
+    color: var(--accent);
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  .ea-status {
+    display: inline-block;
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    padding: 0.2rem 0.52rem;
+    white-space: nowrap;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+  }
+  .ea-status-exact {
+    color: #15803d;
+    background: color-mix(in srgb, #16a34a 14%, transparent);
+  }
+  .ea-status-marginal {
+    color: #b45309;
+    background: color-mix(in srgb, #d97706 14%, transparent);
+  }
+  .ea-status-mismatch {
+    color: #b91c1c;
+    background: color-mix(in srgb, #dc2626 14%, transparent);
+  }
+  :global(html[data-theme='noir']) .ea-status-exact,
+  :global(html[data-theme='dark']) .ea-status-exact {
+    color: #4ade80;
+    background: rgba(74, 222, 128, 0.16);
+  }
+  :global(html[data-theme='noir']) .ea-status-marginal,
+  :global(html[data-theme='dark']) .ea-status-marginal {
+    color: #fbbf24;
+    background: rgba(251, 191, 36, 0.16);
+  }
+  :global(html[data-theme='noir']) .ea-status-mismatch,
+  :global(html[data-theme='dark']) .ea-status-mismatch {
+    color: #f87171;
+    background: rgba(248, 113, 113, 0.18);
+  }
+  .ea-dealer-grid {
+    display: grid;
+    grid-template-columns: repeat(1, minmax(0, 1fr));
+    gap: 0.85rem;
+  }
+  @media (min-width: 640px) {
+    .ea-dealer-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  @media (min-width: 1024px) {
+    .ea-dealer-grid {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+  }
+  .ea-dealer-card {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    background: var(--bg-stage, var(--surface));
+    border: 1px solid var(--hairline, var(--border));
+    padding: 1rem;
+    text-decoration: none;
+    color: var(--ink);
+  }
+  .ea-dealer-card:hover {
+    border-color: var(--accent);
+  }
+  .ea-dealer-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+  }
+  .ea-dealer-title-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem;
+  }
+  .ea-ship-badge {
+    font-family: var(--font-mono);
+    font-size: 0.62rem;
+    padding: 0.1rem 0.38rem;
+    border: 1px solid var(--hairline, var(--border));
+    color: var(--ink-2, var(--muted));
+    background: var(--bg);
+  }
+  :global(html[data-theme='noir']) .ea-ship-badge,
+  :global(html[data-theme='dark']) .ea-ship-badge {
+    color: #fbbf24;
+    border-color: rgba(251, 191, 36, 0.35);
+  }
+  .ea-mono-price {
+    font-family: var(--font-mono);
+    font-size: 0.84rem;
+    font-weight: 600;
+    color: var(--ink);
+  }
+  .ea-dealer-sub {
+    font-size: 0.78rem;
+    color: var(--ink-2, var(--muted));
+    flex: 1;
+  }
+  .ea-dealer-cta {
+    font-family: var(--font-mono);
+    font-size: 0.74rem;
+    color: var(--accent);
+    margin-top: 0.3rem;
+  }
+  .ea-rel-grid {
+    display: grid;
+    grid-template-columns: repeat(1, minmax(0, 1fr));
+    gap: 0.9rem;
+  }
+  @media (min-width: 768px) {
+    .ea-rel-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  .ea-rel-card {
+    display: block;
+    background: var(--bg-stage, var(--surface));
+    border: 1px solid var(--hairline, var(--border));
+    padding: 1.15rem;
+    text-decoration: none;
+  }
+  .ea-rel-card:hover {
+    border-color: var(--accent);
+  }
+  .ea-rel-card h3 {
+    font-family: var(--font-serif, 'Instrument Serif', Georgia, serif);
+    font-size: 1.3rem;
+    font-weight: 400;
+    color: var(--ink);
+    margin: 0 0 0.4rem;
+  }
+  .ea-rel-card p {
+    font-size: 0.86rem;
+    line-height: 1.55;
+    color: var(--ink-2, var(--muted));
+    margin: 0;
+  }
+  .ea-faq-list {
+    display: grid;
+    gap: 0.9rem;
+  }
+  .ea-faq-item {
+    background: var(--bg-stage, var(--surface));
+    border: 1px solid var(--hairline, var(--border));
+    padding: 1.15rem 1.25rem;
+  }
+  .ea-faq-item h3 {
+    font-size: 0.96rem;
+    font-weight: 600;
+    color: var(--ink);
+    margin: 0 0 0.45rem;
+  }
+  .ea-faq-item p {
+    font-size: 0.88rem;
+    line-height: 1.6;
+    color: var(--ink-2, var(--muted));
+    margin: 0;
+  }
+  .ea-peer-grid {
+    display: grid;
+    grid-template-columns: repeat(1, minmax(0, 1fr));
+    gap: 0.85rem;
+  }
+  @media (min-width: 640px) {
+    .ea-peer-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  @media (min-width: 1024px) {
+    .ea-peer-grid {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+  }
+  .ea-peer-card {
+    display: block;
+    background: var(--bg-stage, var(--surface));
+    border: 1px solid var(--hairline, var(--border));
+    padding: 1rem;
+    text-decoration: none;
+  }
+  .ea-peer-card:hover {
+    border-color: var(--accent);
+  }
+  .ea-peer-card h3 {
+    font-family: var(--font-serif, 'Instrument Serif', Georgia, serif);
+    font-size: 1.2rem;
+    font-weight: 400;
+    color: var(--ink);
+    margin: 0.3rem 0;
+  }
+  .ea-peer-card p {
+    font-family: var(--font-mono);
+    font-size: 0.74rem;
+    color: var(--ink-2, var(--muted));
+    margin: 0;
+  }
+</style>

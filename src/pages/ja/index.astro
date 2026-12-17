@@ -1,0 +1,223 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import ErgoStudio from '../../components/ErgoStudio.astro';
+import { SITE } from '../../config/site';
+import {
+  COMPARISONS,
+  HEIGHT_PROFILES,
+  PRIMARY_STANDARDS,
+  EDITORIAL_LEAD,
+  SPEC_VERIFIED_ISO,
+  computeBiomechanics,
+  getItem,
+} from '../../data/ergoData';
+import { REGIONAL_DEALERS, localizeComparison } from '../../data/i18n';
+
+const title = 'ErgoAtlas JP — 身長別デスク高さ＆オフィスチェア適合';
+const description =
+  '身長・裸足/靴・体格比から理想の座面高・着座/立位デスク高をISO 9241-5基準で算出。オカムラ・アーロン・FlexiSpot全36機種と即照合。';
+
+const hreflangLinks = [
+  { lang: 'en', href: `${SITE.url}/` },
+  { lang: 'de', href: `${SITE.url}/de/` },
+  { lang: 'fr', href: `${SITE.url}/fr/` },
+  { lang: 'ja', href: `${SITE.url}/ja/` },
+  { lang: 'x-default', href: `${SITE.url}/` },
+];
+
+const jaComparisons = [
+  'okamura-contessa-2-vs-aeron',
+  'aeron-size-a-vs-size-b',
+  'flexispot-e7-vs-e7-pro',
+  'flexispot-e7q-vs-secretlab-magnus-pro-xl',
+  'aeron-vs-embody',
+  'aeron-vs-leap-v2',
+]
+  .map((slug) => COMPARISONS.find((c) => c.slug === slug))
+  .filter((c): c is NonNullable<typeof c> => Boolean(c))
+  .map((c) => {
+    const locComp = localizeComparison(c.slug, 'ja', c.title, c.verdictHeadline);
+    return {
+      ...c,
+      localTitle: locComp.title,
+      localVerdict: locComp.verdict,
+      winner: getItem(c.winnerSlug),
+    };
+  });
+
+// Japanese homes are typically barefoot (shoeCm = 0) with 70–72 cm desks
+const jaHeights = HEIGHT_PROFILES.filter((p) => p.heightCm >= 152 && p.heightCm <= 185).map((p) => ({
+  ...p,
+  bio: computeBiomechanics({
+    heightCm: p.heightCm,
+    shoeCm: 0,
+    proportion: 'balanced',
+    monitorInches: p.heightCm >= 178 ? 32 : 27,
+    fixedDeskCm: 72,
+  }),
+}));
+
+const jsonLd = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'WebApplication',
+    name: 'ErgoAtlas JP — 1:1 身長別デスク高さ＆オフィスチェア適合スタジオ',
+    url: `${SITE.url}/ja/`,
+    applicationCategory: 'UtilityApplication',
+    operatingSystem: 'Any (Browser-Local)',
+    inLanguage: 'ja',
+    isAccessibleForFree: true,
+    description,
+    dateModified: SPEC_VERIFIED_ISO,
+    author: {
+      '@type': 'Organization',
+      name: EDITORIAL_LEAD.name,
+      url: EDITORIAL_LEAD.url,
+    },
+    publisher: { '@id': `${SITE.url}/#organization` },
+  },
+];
+---
+
+<BaseLayout
+  title={title}
+  description={description}
+  lang="ja"
+  hreflangLinks={hreflangLinks}
+  jsonLd={jsonLd}
+  hideNextSteps={true}
+  pageType="hub-ja"
+>
+  <ErgoStudio lang="ja" />
+
+  <div class="studio-shell embed-hide">
+    <!-- 日本国内 人気モデル比較 -->
+    <section class="atelier-section" data-track-sec="comparisons" aria-label="日本国内人気オフィスチェア・昇降デスク比較">
+      <div class="section-head">
+        <div>
+          <div class="section-kicker">日本100V・裸足環境対応 · 主要モデル徹底比較</div>
+          <h2 class="section-title">オカムラ・アーロン・FlexiSpot 適合境界ライン</h2>
+        </div>
+        <a href="/compare/" class="ql-link-btn">全18組の比較を見る →</a>
+      </div>
+
+      <div class="hairline-grid-2">
+        {jaComparisons.map((c) => (
+          <article class="hairline-cell flex flex-col justify-between gap-3">
+            <div>
+              <div class="mono text-[10px] uppercase tracking-[0.14em]" style="color:var(--accent)">
+                推奨モデル · {c.winner?.name || c.winnerSlug}
+              </div>
+              <h3 class="mt-1 text-2xl leading-tight">
+                <a href={`/compare/${c.slug}/`} style="color:var(--ink);text-decoration:none">{c.localTitle}</a>
+              </h3>
+              <p class="mt-2 text-[13px] leading-relaxed" style="color:var(--ink-2)">{c.localVerdict}</p>
+            </div>
+            <div class="flex items-center gap-4 flex-wrap pt-1">
+              <a href={`/compare/${c.slug}/`} class="ql-link-btn">詳細比較を読む →</a>
+              <a
+                href={`/ja/?h=${c.testHeightCm}&shoe=0&desk=72&model=${c.winnerSlug}#studio`}
+                class="mono text-[10px] uppercase tracking-[0.12em]"
+                style="color:var(--ink-3);text-decoration:none"
+              >
+                {c.testHeightCm} cm 裸足でスタジオ検証
+              </a>
+            </div>
+          </article>
+        ))}
+      </div>
+    </section>
+
+    <!-- 裸足前提の身長別早見表 -->
+    <section class="atelier-section" data-track-sec="heights" aria-label="身長別デスク高さ早見表（裸足・靴下）">
+      <div class="section-head">
+        <div>
+          <div class="section-kicker">国内在宅ワーク向け（裸足 0 cm 基準）</div>
+          <h2 class="section-title">身長別 理想の座面高・着座/立位デスク高</h2>
+        </div>
+        <a href="/height/" class="ql-link-btn">全18身長プロフィール →</a>
+      </div>
+
+      <div class="height-pill-grid mt-6">
+        {jaHeights.slice(0, 12).map((h) => (
+          <a href={`/height/${h.slug}/`} class="height-pill-cell">
+            <span class="serif text-2xl leading-none">{h.heightCm} cm</span>
+            <span class="mono text-[10px]" style="color:var(--ink-3)">座面 {h.bio.poplitealHeightCm} cm</span>
+            <span class="mono text-[10px] mt-1" style="color:var(--ink-2)">
+              着座 {h.bio.sittingElbowCm} / 立位 {h.bio.standingElbowCm}
+            </span>
+          </a>
+        ))}
+      </div>
+    </section>
+
+    <!-- 計測基準と避けるべき条件 -->
+    <section class="atelier-section" data-track-sec="methodology" aria-label="計測基準と購入前の注意点">
+      <div class="section-head">
+        <div>
+          <div class="section-kicker">ISO 9241-5 · BIFMA G1-2013 · 国内裸足環境</div>
+          <h2 class="section-title">算出ロジックと「避けるべきモデル」の基準</h2>
+        </div>
+        <a href="/benchmarks/" class="ql-link-btn">BIFMA 基準データを見る →</a>
+      </div>
+
+      <div class="notes-strip mt-6">
+        <div>
+          <div class="note-col-k">01 · 裸足・70〜72 cm 日本デスクの罠</div>
+          <p class="note-col-v">
+            ErgoAtlasは膝窩高（<strong>身長×0.246＋靴底</strong>）から理想座面高を、座面奥行は膝裏の圧迫を防ぐ<strong>6.0 cmクリアランス</strong>を差し引いて算出します。日本の一般的な72 cm固定デスクは、裸足168 cmの方でも理想着座肘高（64.0 cm）より<strong>+8.0 cm高すぎる</strong>状態になり、肩こり・巻き肩の主因となります。
+          </p>
+        </div>
+
+        <div>
+          <div class="note-col-k">02 · 国内100V・オカムラ実測可動域に対応</div>
+          <p class="note-col-v">
+            オカムラ<strong>コンテッサ セコンダ</strong>・<strong>シルフィー</strong>（ローシリンダー仕様の注意点含む）、<strong>アーロンチェア Size A/B/C</strong>、国内100V正規<strong>FlexiSpot E7（下限58.0 cm）</strong>など全36機種の公表ミリメートル可動域とリアルタイム照合します。
+          </p>
+        </div>
+
+        <div>
+          <div class="note-col-k">03 · 購入を見送るべき明確な条件</div>
+          <p class="note-col-v">
+            <strong>裸足165 cm以下：</strong>下限65 cmの電動デスク（MITTZON・MAGNUS Pro）や座面高44 cm超のゲーミングチェアは踵が浮くため避け、FlexiSpot E7（58 cm）とアーロンSize A（37.5 cm）またはLeap V2（39.4 cm）を選んでください。<strong>あぐら姿勢が多い方：</strong>外枠フレームが硬いアーロンは避け、EmbodyまたはSylphyが適します。
+          </p>
+        </div>
+      </div>
+
+      <div class="mt-8 pt-6" style="border-top:1px solid var(--hairline)">
+        <div class="flex items-baseline justify-between gap-4 flex-wrap">
+          <div class="section-kicker">参照規格・一次データソース ({PRIMARY_STANDARDS.length})</div>
+          <a href="/about/#methodology" class="ql-link-btn">算出基準・編集体制 →</a>
+        </div>
+        <div class="standards-grid">
+          {PRIMARY_STANDARDS.slice(0, 4).map((std) => (
+            <a href={std.url} target="_blank" rel="noopener noreferrer" class="standard-chip">
+              <span class="standard-chip-code">{std.code} ↗</span>
+              <span class="standard-chip-pub">{std.publisher}</span>
+              <span class="standard-chip-scope">{std.title}</span>
+            </a>
+          ))}
+        </div>
+      </div>
+
+      <div class="mt-8 pt-6" style="border-top:1px solid var(--hairline)">
+        <div class="flex items-baseline justify-between gap-4 flex-wrap mb-4">
+          <div class="section-kicker">日本国内 正規取扱店 (100V・国内正規保証)</div>
+          <a href="/ja/gear/" class="ql-link-btn">全36機種の詳細スペック →</a>
+        </div>
+        <div class="flex flex-wrap gap-2.5">
+          {REGIONAL_DEALERS.ja.map((d) => (
+            <a
+              href={`/api/go?p=${encodeURIComponent(d.slug)}&pos=hub_dealers_ja`}
+              target="_blank"
+              rel="sponsored nofollow noopener"
+              class="ql-btn"
+            >
+              {d.name} · {d.badge}
+            </a>
+          ))}
+        </div>
+      </div>
+    </section>
+  </div>
+</BaseLayout>

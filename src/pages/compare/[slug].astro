@@ -1,0 +1,2309 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { SITE } from '../../config/site';
+import {
+  COMPARISONS,
+  HEIGHT_PROFILES,
+  WORKBENCH_BOUNDS,
+  PROPORTION_INVERSE_FACTOR,
+  EDITORIAL_LEAD,
+  PRIMARY_STANDARDS,
+  SPEC_VERIFIED_DATE,
+  SPEC_VERIFIED_ISO,
+  MEDICAL_DISCLAIMER,
+  getItem,
+  getEffectiveDeskRange,
+  computeBiomechanics,
+  scoreItemFit,
+  formatPrice,
+  formatHeightImperial,
+  cmToInches,
+  type ErgoComparison,
+  type ErgonomicItem,
+} from '../../data/ergoData';
+
+export function getStaticPaths() {
+  return COMPARISONS.map((comp) => ({
+    params: { slug: comp.slug },
+    props: { comp },
+  }));
+}
+
+interface Props {
+  comp: ErgoComparison;
+}
+
+const { comp } = Astro.props;
+const left = getItem(comp.leftSlug)!;
+const right = getItem(comp.rightSlug)!;
+const winner = comp.winnerSlug === left.slug ? left : right;
+const isChair = left.category === 'chair';
+
+const leftEffDesk = !isChair ? getEffectiveDeskRange(left, 2.5) : null;
+const rightEffDesk = !isChair ? getEffectiveDeskRange(right, 2.5) : null;
+
+const pageTitle = comp.title.length <= 60 ? comp.title : comp.title.slice(0, 60);
+const pageDesc = comp.description.length <= 155 ? comp.description : comp.description.slice(0, 152) + '…';
+
+const initHeightCm = Math.max(
+  WORKBENCH_BOUNDS.heightMinCm,
+  Math.min(WORKBENCH_BOUNDS.heightMaxCm, comp.testHeightCm)
+);
+const initWeightKg = WORKBENCH_BOUNDS.defaultWeightKg;
+
+const testBio = computeBiomechanics({
+  heightCm: initHeightCm,
+  weightKg: initWeightKg,
+  shoeCm: 2.5,
+  proportion: 'balanced',
+  monitorInches: initHeightCm >= 183 ? 32 : 27,
+  fixedDeskCm: 74,
+  desktopThicknessCm: 2.5,
+});
+const leftTestFit = scoreItemFit(left, testBio);
+const rightTestFit = scoreItemFit(right, testBio);
+
+function statusLabel(status: 'exact' | 'marginal' | 'mismatch'): string {
+  if (status === 'exact') return 'EXACT FIT';
+  if (status === 'marginal') return 'WORKABLE';
+  return 'MISMATCH';
+}
+
+const SVG_SHORT_LABELS: Record<string, string> = {
+  'herman-miller-aeron-a': 'Aeron Size A',
+  'herman-miller-aeron-b': 'Aeron Size B',
+  'herman-miller-aeron-c': 'Aeron Size C',
+  'herman-miller-embody': 'Embody',
+  'herman-miller-mirra-2': 'Mirra 2',
+  'herman-miller-sayl': 'Sayl',
+  'steelcase-leap-v2': 'Leap V2',
+  'steelcase-gesture': 'Gesture',
+  'steelcase-karman': 'Karman',
+  'steelcase-amia': 'Amia',
+  'secretlab-titan-evo-s': 'TITAN Evo Small',
+  'secretlab-titan-evo-r': 'TITAN Evo Regular',
+  'secretlab-titan-evo-xl': 'TITAN Evo XL',
+  'haworth-fern': 'Haworth Fern',
+  'haworth-zody-2': 'Zody II',
+  'branch-ergonomic-pro': 'Branch Pro',
+  'branch-verve': 'Branch Verve',
+  'okamura-contessa-2': 'Contessa 2',
+  'okamura-sylphy': 'Okamura Sylphy',
+  'interstuhl-every-is1': 'EVERYis1',
+  'vitra-id-trim': 'Vitra ID Trim',
+  'humanscale-freedom': 'Freedom',
+  'flexispot-e7': 'FlexiSpot E7',
+  'flexispot-e7-pro': 'FlexiSpot E7 Pro',
+  'flexispot-e7q-odin': 'FlexiSpot E7Q',
+  'flexispot-e5': 'FlexiSpot E5',
+  'uplift-v2': 'Uplift V2',
+  'uplift-v2-commercial': 'Uplift V2-Comm',
+  'desky-dual-hardwood': 'Desky Dual',
+  'branch-standing-desk': 'Branch Desk',
+  'secretlab-magnus-pro': 'MAGNUS Pro',
+  'secretlab-magnus-pro-xl': 'MAGNUS Pro XL',
+  'steelcase-solo': 'Steelcase Solo',
+  'autonomous-smartdesk-pro': 'SmartDesk Pro',
+  'fully-jarvis-bamboo': 'Jarvis Bamboo',
+  'ikea-mittzon-electric': 'IKEA MITTZON',
+};
+
+function formatSvgShortLabel(item: ErgonomicItem): string {
+  if (SVG_SHORT_LABELS[item.slug]) return SVG_SHORT_LABELS[item.slug];
+  return item.name
+    .replace(/^Herman Miller\s+/i, '')
+    .replace(/^Steelcase\s+/i, '')
+    .replace(/^Secretlab\s+/i, '')
+    .replace(/\s*Remastered\s*/i, ' ')
+    .replace(/\(([^)]+)\)/g, '$1')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+const leftShort = formatSvgShortLabel(left);
+const rightShort = formatSvgShortLabel(right);
+
+function calcTargetPill(text: string, lineY: number, xRight: number, minY = 26) {
+  const w = Math.max(88, Math.round(text.length * 6.5 + 16));
+  const h = 18;
+  const y = Math.round(Math.max(minY, lineY - h - 3) * 10) / 10;
+  return {
+    text,
+    x: xRight - w,
+    y,
+    w,
+    h,
+    textX: xRight - 8,
+    textY: Math.round((y + 12.5) * 10) / 10,
+  };
+}
+
+const initPersonalWinner =
+  leftTestFit.score > rightTestFit.score
+    ? left
+    : rightTestFit.score > leftTestFit.score
+      ? right
+      : winner;
+
+// 7 canonical benchmark heights — every single row maps to a verified /height/<slug>/ page
+const BENCHMARK_HEIGHTS = [
+  { imperial: `5'1"`, cm: 155, slug: '5-ft-1-desk-height' },
+  { imperial: `5'4"`, cm: 163, slug: '5-ft-4-desk-height' },
+  { imperial: `5'7"`, cm: 170, slug: '5-ft-7-desk-height' },
+  { imperial: `5'10"`, cm: 178, slug: '5-ft-10-desk-height' },
+  { imperial: `6'1"`, cm: 185, slug: '6-ft-1-desk-height' },
+  { imperial: `6'4"`, cm: 193, slug: '6-ft-4-desk-height' },
+  { imperial: `6'5"`, cm: 196, slug: '6-ft-5-desk-height' },
+];
+
+const heightCrossover = BENCHMARK_HEIGHTS.map((bh) => {
+  const bio = computeBiomechanics({
+    heightCm: bh.cm,
+    weightKg: initWeightKg,
+    shoeCm: 2.5,
+    proportion: 'balanced',
+    monitorInches: bh.cm >= 183 ? 32 : 27,
+    fixedDeskCm: 74,
+    desktopThicknessCm: 2.5,
+  });
+  const lf = scoreItemFit(left, bio);
+  const rf = scoreItemFit(right, bio);
+  const pick = lf.score > rf.score ? left.name : rf.score > lf.score ? right.name : 'Tie (Check Depth/Features)';
+  const validSlug = HEIGHT_PROFILES.some((p) => p.slug === bh.slug) ? bh.slug : '5-ft-9-desk-height';
+  return { ...bh, slug: validSlug, lf, rf, pick };
+});
+
+// Precompute SSR SVG coordinates for 1:1 Travel Envelope Comparison
+function clampNum(v: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, v));
+}
+
+// Chair SVG scales: Seat Height 34..58 cm -> y 228..44; Seat Depth 35..53 cm -> y 228..44
+const chairSeatY = (cm: number) =>
+  Math.round((228 - ((clampNum(cm, 34, 58) - 34) / (58 - 34)) * 184) * 10) / 10;
+const chairDepthY = (cm: number) =>
+  Math.round((228 - ((clampNum(cm, 35, 53) - 35) / (53 - 35)) * 184) * 10) / 10;
+
+// Desk SVG scale: Effective Lift 50..138 cm -> y 246..40
+const deskY = (cm: number) =>
+  Math.round((246 - ((clampNum(cm, 50, 138) - 50) / (138 - 50)) * 206) * 10) / 10;
+
+const chairSvg = isChair
+  ? (() => {
+      const targetSeatY = chairSeatY(testBio.poplitealHeightCm);
+      const targetDepthY = chairDepthY(testBio.buttockPoplitealCm);
+      return {
+        lSeatTop: chairSeatY(left.seatHeightMaxCm ?? 52),
+        lSeatBot: chairSeatY(left.seatHeightMinCm ?? 40),
+        rSeatTop: chairSeatY(right.seatHeightMaxCm ?? 52),
+        rSeatBot: chairSeatY(right.seatHeightMinCm ?? 40),
+        lDepthTop: chairDepthY(left.seatDepthMaxCm ?? 45),
+        lDepthBot: chairDepthY(left.seatDepthMinCm ?? 41),
+        rDepthTop: chairDepthY(right.seatDepthMaxCm ?? 45),
+        rDepthBot: chairDepthY(right.seatDepthMinCm ?? 41),
+        lDepthFixed: left.seatDepthMinCm === left.seatDepthMaxCm,
+        rDepthFixed: right.seatDepthMinCm === right.seatDepthMaxCm,
+        targetSeatY,
+        targetDepthY,
+        seatPill: calcTargetPill(`Target ${testBio.poplitealHeightCm} cm`, targetSeatY, 316, 26),
+        depthPill: calcTargetPill(`Target ${testBio.buttockPoplitealCm} cm`, targetDepthY, 652, 26),
+      };
+    })()
+  : null;
+
+const deskSvg = !isChair
+  ? (() => {
+      const targetSitY = deskY(testBio.sittingElbowCm);
+      const targetStandY = deskY(testBio.standingElbowCm);
+      return {
+        lTop: deskY(leftEffDesk!.maxCm),
+        lBot: deskY(leftEffDesk!.minCm),
+        rTop: deskY(rightEffDesk!.maxCm),
+        rBot: deskY(rightEffDesk!.minCm),
+        bifmaTop: deskY(60.5),
+        bifmaBot: deskY(58.0),
+        targetSitY,
+        targetStandY,
+        standPill: calcTargetPill(`Standing Target: ${testBio.standingElbowCm} cm`, targetStandY, 646, 28),
+        sitPill: calcTargetPill(`Seated Target: ${testBio.sittingElbowCm} cm`, targetSitY, 646, 28),
+      };
+    })()
+  : null;
+
+function toClientSpec(item: ErgonomicItem) {
+  const eff = item.category === 'desk' ? getEffectiveDeskRange(item, 2.5) : null;
+  return {
+    slug: item.slug,
+    name: item.name,
+    shortName: formatSvgShortLabel(item),
+    brand: item.brand,
+    category: item.category,
+    maxLoadKg: item.maxLoadKg,
+    seatHeightMinCm: item.seatHeightMinCm ?? 40,
+    seatHeightMaxCm: item.seatHeightMaxCm ?? 52,
+    seatDepthMinCm: item.seatDepthMinCm ?? 41,
+    seatDepthMaxCm: item.seatDepthMaxCm ?? 46,
+    armrestMinCm: item.armrestMinCm ?? 17,
+    armrestMaxCm: item.armrestMaxCm ?? 28,
+    fitHeightMinCm: item.fitHeightMinCm ?? 155,
+    fitHeightMaxCm: item.fitHeightMaxCm ?? 195,
+    effectiveDeskMinCm: eff ? eff.minCm : 62,
+    effectiveDeskMaxCm: eff ? eff.maxCm : 125,
+    desktopDepthCm: item.desktopDepthCm ?? 75,
+  };
+}
+
+const comparePayload = {
+  isChair,
+  defaultWinnerSlug: winner.slug,
+  proportionInverseFactor: PROPORTION_INVERSE_FACTOR,
+  left: toClientSpec(left),
+  right: toClientSpec(right),
+};
+
+const priceDeltaUsd = Math.abs(left.priceUsd - right.priceUsd);
+const cheaperItem = left.priceUsd <= right.priceUsd ? left : right;
+
+const faqEntries = [
+  {
+    q: `Between ${left.name} and ${right.name}, which wins overall?`,
+    a: `${winner.name} wins our benchmark verdict. ${comp.verdictHeadline}`,
+  },
+  {
+    q: `What is the exact price and warranty difference between ${left.name} and ${right.name}?`,
+    a: `${left.name} retails around ${formatPrice(left, 'en')} with a ${left.warrantyYears}-year warranty (${left.maxLoadKg} kg max load), while ${right.name} retails around ${formatPrice(right, 'en')} with a ${right.warrantyYears}-year warranty (${right.maxLoadKg} kg max load)—a $${priceDeltaUsd} delta favoring ${cheaperItem.name} on upfront price.`,
+  },
+  {
+    q: `When should I walk away from either ${left.name} or ${right.name}?`,
+    a: comp.walkAwayNote,
+  },
+];
+
+const relatedComparisons = COMPARISONS.filter(
+  (c) => c.slug !== comp.slug && (c.leftSlug === left.slug || c.rightSlug === left.slug || c.leftSlug === right.slug || c.rightSlug === right.slug)
+).slice(0, 4);
+
+const relatedHeading =
+  left.brand === right.brand
+    ? `More ${left.brand} Comparisons`
+    : `More ${left.brand} & ${right.brand} Comparisons`;
+
+const techArticleLd = {
+  '@context': 'https://schema.org',
+  '@type': 'TechArticle',
+  headline: pageTitle,
+  description: pageDesc,
+  url: `${SITE.url}/compare/${comp.slug}/`,
+  image: `${SITE.url}/og/compare-${comp.slug}.png`,
+  datePublished: '2026-01-15',
+  dateModified: SPEC_VERIFIED_ISO,
+  author: {
+    '@type': 'Organization',
+    name: EDITORIAL_LEAD.name,
+    jobTitle: EDITORIAL_LEAD.role,
+    url: EDITORIAL_LEAD.url,
+  },
+  reviewedBy: {
+    '@type': 'Organization',
+    name: EDITORIAL_LEAD.org,
+    url: `${SITE.url}/about/`,
+  },
+  publisher: { '@type': 'Organization', name: SITE.name, url: SITE.url },
+  citation: PRIMARY_STANDARDS.map((s) => s.url),
+};
+
+const faqLd = {
+  '@context': 'https://schema.org',
+  '@type': 'FAQPage',
+  mainEntity: faqEntries.map((f) => ({
+    '@type': 'Question',
+    name: f.q,
+    acceptedAnswer: { '@type': 'Answer', text: f.a },
+  })),
+};
+
+const breadcrumbLd = {
+  '@context': 'https://schema.org',
+  '@type': 'BreadcrumbList',
+  itemListElement: [
+    { '@type': 'ListItem', position: 1, name: 'Home', item: `${SITE.url}/` },
+    { '@type': 'ListItem', position: 2, name: 'Comparisons', item: `${SITE.url}/compare/` },
+    { '@type': 'ListItem', position: 3, name: comp.title, item: `${SITE.url}/compare/${comp.slug}/` },
+  ],
+};
+
+const keyStandards = PRIMARY_STANDARDS.slice(0, 4);
+---
+
+<BaseLayout
+  title={pageTitle}
+  description={pageDesc}
+  canonical={`${SITE.url}/compare/${comp.slug}/`}
+  ogImage={`${SITE.url}/og/compare-${comp.slug}.png`}
+  pageType="compare-detail"
+  jsonLd={[techArticleLd, faqLd, breadcrumbLd]}
+>
+  <article class="ea-shell">
+    <nav aria-label="Breadcrumb" class="ea-crumb">
+      <a href="/">Studio</a>
+      <span>/</span>
+      <a href="/compare/">Comparisons</a>
+      <span>/</span>
+      <span aria-current="page">{left.name} vs {right.name}</span>
+    </nav>
+
+    <section class="ea-section" data-track-sec="compare_winner_hero">
+      <div class="ea-eyebrow-bar">
+        <span class="ea-eyebrow">HEAD-TO-HEAD MECHANICAL VERDICT · TESTED AT {initHeightCm} CM</span>
+        <span class="ea-verified-stamp">Spec Sheet Verified: {SPEC_VERIFIED_DATE}</span>
+      </div>
+      <h1 class="ea-h1">{left.name} vs {right.name}</h1>
+
+      <div class="ea-verdict-card">
+        <div class="ea-verdict-top">
+          <span class="ea-winner-badge">DECISIVE WINNER · {winner.name.toUpperCase()}</span>
+          <span class="ea-mono-meta">
+            {leftShort}: {leftTestFit.score}/100 · {rightShort}: {rightTestFit.score}/100 @ {initHeightCm} cm
+          </span>
+        </div>
+        <p class="ea-verdict-headline">{comp.verdictHeadline}</p>
+
+        <p class="ea-disclosure ea-disclosure-top">
+          Affiliate disclosure: Retailer links via <code>/api/go</code> may earn a commission at zero added cost. Verdicts are computed solely from manufacturer millimeter travel, warranty, and load specs.
+        </p>
+
+        <div class="ea-dual-ctas">
+          <div class="ea-cta-col">
+            <span class="ea-eyebrow">{winner.slug === left.slug ? 'WINNER PICK' : 'CONTENDER'}</span>
+            <strong>{left.name} ({formatPrice(left, 'en')})</strong>
+            <div class="ea-btn-pair">
+              <a
+                href={`/api/go?p=${left.dealerSlug}&q=${left.slug}&pos=compare_hero`}
+                target="_blank"
+                rel="sponsored nofollow noopener"
+                class="ea-btn-primary"
+              >
+                Check {left.brand} Price →
+              </a>
+              <a href={`/?h=${initHeightCm}&model=${left.slug}#studio`} class="ea-btn-ghost">
+                1:1 Studio
+              </a>
+            </div>
+          </div>
+
+          <div class="ea-cta-col">
+            <span class="ea-eyebrow">{winner.slug === right.slug ? 'WINNER PICK' : 'CONTENDER'}</span>
+            <strong>{right.name} ({formatPrice(right, 'en')})</strong>
+            <div class="ea-btn-pair">
+              <a
+                href={`/api/go?p=${right.dealerSlug}&q=${right.slug}&pos=compare_hero`}
+                target="_blank"
+                rel="sponsored nofollow noopener"
+                class="ea-btn-primary"
+              >
+                Check {right.brand} Price →
+              </a>
+              <a href={`/?h=${initHeightCm}&model=${right.slug}#studio`} class="ea-btn-ghost">
+                1:1 Studio
+              </a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="ea-section" data-track-sec="compare_interactive_matchup">
+      <div class="ea-matchup-lab">
+        <div class="ea-lab-head">
+          <div>
+            <span class="ea-eyebrow">LIVE PERSONALIZED MATCHUP SCORER · BIFMA G1-2013 &amp; ISO 9241-5</span>
+            <h2 class="ea-h2 ea-lab-title">Test Your Height &amp; Weight on This Matchup</h2>
+          </div>
+          <button
+            type="button"
+            id="eaCmpUnitToggle"
+            class="ea-unit-btn"
+            aria-pressed="false"
+          >
+            Units: CM / KG
+          </button>
+        </div>
+
+        <div class="ea-lab-controls">
+          <div class="ea-lab-field">
+            <div class="ea-lab-label-row">
+              <label for="eaCmpHeight">Your Standing Height</label>
+              <output id="eaCmpHeightOut" for="eaCmpHeight" class="ea-lab-output">
+                {initHeightCm} cm ({formatHeightImperial(initHeightCm)})
+              </output>
+            </div>
+            <input
+              id="eaCmpHeight"
+              name="cmp_height_cm"
+              type="range"
+              min={WORKBENCH_BOUNDS.heightMinCm}
+              max={WORKBENCH_BOUNDS.heightMaxCm}
+              step="1"
+              value={initHeightCm}
+              class="ea-range-input"
+            />
+            <div class="ea-range-ticks">
+              <span>145 cm (4'9")</span>
+              <span>175 cm (5'9")</span>
+              <span>208 cm (6'10")</span>
+            </div>
+          </div>
+
+          <div class="ea-lab-field">
+            <span class="ea-field-label">Footwear</span>
+            <div class="ea-seg-group" role="group" aria-label="Footwear offset">
+              <button type="button" class="ea-seg-btn" data-shoe="0" aria-pressed="false">Barefoot</button>
+              <button type="button" class="ea-seg-btn is-active" data-shoe="2.5" aria-pressed="true">Sneakers +2.5 cm</button>
+              <button type="button" class="ea-seg-btn" data-shoe="3.5" aria-pressed="false">Boots +3.5 cm</button>
+            </div>
+          </div>
+
+          <div class="ea-lab-field">
+            <label for="eaCmpWeight" id="eaCmpWeightLabel">Body Weight (kg)</label>
+            <div class="ea-weight-row">
+              <input
+                id="eaCmpWeight"
+                name="cmp_weight_kg"
+                type="number"
+                min={WORKBENCH_BOUNDS.weightMinKg}
+                max={WORKBENCH_BOUNDS.weightMaxKg}
+                step="1"
+                value={initWeightKg}
+                class="ea-num-input"
+              />
+              <span id="eaCmpWeightEquiv" class="ea-weight-equiv">{Math.round(initWeightKg * 2.20462)} lb</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="ea-live-scores" aria-live="polite">
+          <div class="ea-score-card" id="eaCmpCardLeft">
+            <div class="ea-score-card-top">
+              <span class="ea-eyebrow">MODEL A</span>
+              <span id="eaCmpLeftBadge" class={`ea-status ea-status-${leftTestFit.status}`}>
+                {statusLabel(leftTestFit.status)}
+              </span>
+            </div>
+            <div class="ea-score-card-mid">
+              <strong>{left.name}</strong>
+              <span id="eaCmpLeftScore" class="ea-score-big">{leftTestFit.score}/100</span>
+            </div>
+            <p id="eaCmpLeftDelta" class="ea-score-delta">{leftTestFit.deltas[0]}</p>
+          </div>
+
+          <div class="ea-score-card" id="eaCmpCardRight">
+            <div class="ea-score-card-top">
+              <span class="ea-eyebrow">MODEL B</span>
+              <span id="eaCmpRightBadge" class={`ea-status ea-status-${rightTestFit.status}`}>
+                {statusLabel(rightTestFit.status)}
+              </span>
+            </div>
+            <div class="ea-score-card-mid">
+              <strong>{right.name}</strong>
+              <span id="eaCmpRightScore" class="ea-score-big">{rightTestFit.score}/100</span>
+            </div>
+            <p id="eaCmpRightDelta" class="ea-score-delta">{rightTestFit.deltas[0]}</p>
+          </div>
+        </div>
+
+        <div class="ea-personal-banner" aria-live="polite">
+          <div class="ea-personal-text">
+            <span class="ea-eyebrow">PERSONAL WINNER FOR YOUR BODY</span>
+            <p id="eaCmpWinnerText" class="ea-personal-headline">
+              {leftTestFit.score === rightTestFit.score
+                ? `Mechanical Tie (${leftTestFit.score}/100) — Editorial Pick: ${winner.name}`
+                : `${initPersonalWinner.name} wins for your height (${Math.max(leftTestFit.score, rightTestFit.score)} vs ${Math.min(leftTestFit.score, rightTestFit.score)})`}
+            </p>
+          </div>
+          <a
+            id="eaCmpStudioLink"
+            href={`/?h=${initHeightCm}&shoe=2.5&w=${initWeightKg}&model=${initPersonalWinner.slug}#studio`}
+            class="ea-btn-primary ea-personal-cta"
+          >
+            Open Personal Winner in 1:1 Studio →
+          </a>
+        </div>
+
+        <div class="ea-svg-stage">
+          <div class="ea-svg-head">
+            <span class="ea-eyebrow">1:1 ARCHITECTURAL TRAVEL ENVELOPE COMPARISON</span>
+            <span class="ea-svg-legend">
+              <span class="ea-leg-swatch ea-leg-a"></span> {leftShort}
+              <span class="ea-leg-swatch ea-leg-b"></span> {rightShort}
+              <span class="ea-leg-line"></span> Your Target
+            </span>
+          </div>
+
+          {isChair && chairSvg ? (
+            <svg
+              id="eaEnvelopeSvg"
+              viewBox="0 0 680 280"
+              class="ea-envelope-svg"
+              role="img"
+              aria-label={`1:1 travel envelope comparison of ${left.name} versus ${right.name} seat height and seat depth`}
+            >
+              {/* Panel 1: Seat Height Travel (34 - 58 cm) */}
+              <text x="180" y="22" text-anchor="middle" class="svg-panel-title">SEAT HEIGHT TRAVEL (CM)</text>
+              {[36, 40, 44, 48, 52, 56].map((tick) => {
+                const ty = chairSeatY(tick);
+                return (
+                  <g>
+                    <line x1="48" y1={ty} x2="316" y2={ty} class="svg-grid" />
+                    <text x="42" y={ty + 3.5} text-anchor="end" class="svg-axis-lbl">{tick}</text>
+                  </g>
+                );
+              })}
+              <line x1="48" y1="228" x2="316" y2="228" class="svg-base" />
+
+              {/* Model A Seat Bar */}
+              <rect
+                x="96"
+                y={chairSvg.lSeatTop}
+                width="54"
+                height={Math.max(4, chairSvg.lSeatBot - chairSvg.lSeatTop)}
+                rx="2"
+                class="svg-bar-a"
+              />
+              <text x="123" y={chairSvg.lSeatTop - 6} text-anchor="middle" class="svg-val-lbl">{left.seatHeightMaxCm}</text>
+              <text x="123" y={chairSvg.lSeatBot + 13} text-anchor="middle" class="svg-val-lbl">{left.seatHeightMinCm}</text>
+              <text x="123" y="262" text-anchor="middle" class="svg-model-lbl">{leftShort}</text>
+
+              {/* Model B Seat Bar */}
+              <rect
+                x="210"
+                y={chairSvg.rSeatTop}
+                width="54"
+                height={Math.max(4, chairSvg.rSeatBot - chairSvg.rSeatTop)}
+                rx="2"
+                class="svg-bar-b"
+              />
+              <text x="237" y={chairSvg.rSeatTop - 6} text-anchor="middle" class="svg-val-lbl">{right.seatHeightMaxCm}</text>
+              <text x="237" y={chairSvg.rSeatBot + 13} text-anchor="middle" class="svg-val-lbl">{right.seatHeightMinCm}</text>
+              <text x="237" y="262" text-anchor="middle" class="svg-model-lbl">{rightShort}</text>
+
+              {/* Live Target Seat Height Line */}
+              <line
+                id="eaSvgChairSeatLine"
+                x1="48"
+                y1={chairSvg.targetSeatY}
+                x2="316"
+                y2={chairSvg.targetSeatY}
+                class="svg-target-line"
+              />
+              <rect
+                id="eaSvgChairSeatPill"
+                x={chairSvg.seatPill.x}
+                y={chairSvg.seatPill.y}
+                width={chairSvg.seatPill.w}
+                height={chairSvg.seatPill.h}
+                rx="3"
+                class="svg-target-pill"
+              />
+              <text
+                id="eaSvgChairSeatLabel"
+                x={chairSvg.seatPill.textX}
+                y={chairSvg.seatPill.textY}
+                text-anchor="end"
+                class="svg-target-lbl"
+              >
+                {chairSvg.seatPill.text}
+              </text>
+
+              {/* Divider */}
+              <line x1="342" y1="18" x2="342" y2="262" class="svg-divider" />
+
+              {/* Panel 2: Seat Depth Range (35 - 53 cm) */}
+              <text x="516" y="22" text-anchor="middle" class="svg-panel-title">SEAT DEPTH RANGE (CM)</text>
+              {[36, 40, 44, 48, 52].map((tick) => {
+                const ty = chairDepthY(tick);
+                return (
+                  <g>
+                    <line x1="382" y1={ty} x2="652" y2={ty} class="svg-grid" />
+                    <text x="376" y={ty + 3.5} text-anchor="end" class="svg-axis-lbl">{tick}</text>
+                  </g>
+                );
+              })}
+              <line x1="382" y1="228" x2="652" y2="228" class="svg-base" />
+
+              {/* Model A Depth Bar / Fixed Marker */}
+              {chairSvg.lDepthFixed ? (
+                <g>
+                  <rect x="430" y={chairSvg.lDepthTop - 4} width="54" height="8" rx="1" class="svg-bar-a" />
+                  <text x="457" y={chairSvg.lDepthTop - 9} text-anchor="middle" class="svg-val-lbl">Fixed {left.seatDepthMinCm}</text>
+                </g>
+              ) : (
+                <g>
+                  <rect
+                    x="430"
+                    y={chairSvg.lDepthTop}
+                    width="54"
+                    height={Math.max(6, chairSvg.lDepthBot - chairSvg.lDepthTop)}
+                    rx="2"
+                    class="svg-bar-a"
+                  />
+                  <text x="457" y={chairSvg.lDepthTop - 6} text-anchor="middle" class="svg-val-lbl">{left.seatDepthMaxCm}</text>
+                  <text x="457" y={chairSvg.lDepthBot + 13} text-anchor="middle" class="svg-val-lbl">{left.seatDepthMinCm}</text>
+                </g>
+              )}
+              <text x="457" y="262" text-anchor="middle" class="svg-model-lbl">{leftShort}</text>
+
+              {/* Model B Depth Bar / Fixed Marker */}
+              {chairSvg.rDepthFixed ? (
+                <g>
+                  <rect x="546" y={chairSvg.rDepthTop - 4} width="54" height="8" rx="1" class="svg-bar-b" />
+                  <text x="573" y={chairSvg.rDepthTop - 9} text-anchor="middle" class="svg-val-lbl">Fixed {right.seatDepthMinCm}</text>
+                </g>
+              ) : (
+                <g>
+                  <rect
+                    x="546"
+                    y={chairSvg.rDepthTop}
+                    width="54"
+                    height={Math.max(6, chairSvg.rDepthBot - chairSvg.rDepthTop)}
+                    rx="2"
+                    class="svg-bar-b"
+                  />
+                  <text x="573" y={chairSvg.rDepthTop - 6} text-anchor="middle" class="svg-val-lbl">{right.seatDepthMaxCm}</text>
+                  <text x="573" y={chairSvg.rDepthBot + 13} text-anchor="middle" class="svg-val-lbl">{right.seatDepthMinCm}</text>
+                </g>
+              )}
+              <text x="573" y="262" text-anchor="middle" class="svg-model-lbl">{rightShort}</text>
+
+              {/* Live Target Seat Depth Line */}
+              <line
+                id="eaSvgChairDepthLine"
+                x1="382"
+                y1={chairSvg.targetDepthY}
+                x2="652"
+                y2={chairSvg.targetDepthY}
+                class="svg-target-line"
+              />
+              <rect
+                id="eaSvgChairDepthPill"
+                x={chairSvg.depthPill.x}
+                y={chairSvg.depthPill.y}
+                width={chairSvg.depthPill.w}
+                height={chairSvg.depthPill.h}
+                rx="3"
+                class="svg-target-pill"
+              />
+              <text
+                id="eaSvgChairDepthLabel"
+                x={chairSvg.depthPill.textX}
+                y={chairSvg.depthPill.textY}
+                text-anchor="end"
+                class="svg-target-lbl"
+              >
+                {chairSvg.depthPill.text}
+              </text>
+            </svg>
+          ) : (
+            deskSvg && (
+              <svg
+                id="eaEnvelopeSvg"
+                viewBox="0 0 680 300"
+                class="ea-envelope-svg"
+                role="img"
+                aria-label={`1:1 effective lift envelope comparison (with 25 mm desktop) of ${left.name} versus ${right.name}`}
+              >
+                <text x="356" y="22" text-anchor="middle" class="svg-panel-title">
+                  EFFECTIVE SURFACE LIFT ENVELOPE WITH 25 MM DESKTOP (CM)
+                </text>
+
+                {[58, 70, 85, 100, 115, 130].map((tick) => {
+                  const ty = deskY(tick);
+                  return (
+                    <g>
+                      <line x1="68" y1={ty} x2="646" y2={ty} class="svg-grid" />
+                      <text x="60" y={ty + 3.5} text-anchor="end" class="svg-axis-lbl">{tick}</text>
+                    </g>
+                  );
+                })}
+                <line x1="68" y1="246" x2="646" y2="246" class="svg-base" />
+
+                {/* BIFMA G1 58–60.5 cm Reference Band */}
+                <rect
+                  x="68"
+                  y={deskSvg.bifmaTop}
+                  width="578"
+                  height={Math.max(4, deskSvg.bifmaBot - deskSvg.bifmaTop)}
+                  class="svg-bifma-band"
+                />
+                <text x="642" y={deskSvg.bifmaBot + 11} text-anchor="end" class="svg-bifma-lbl">
+                  BIFMA G1 Floor (58–60.5 cm w/ 25mm top)
+                </text>
+
+                {/* Model A Desk Lift Column */}
+                <rect
+                  x="168"
+                  y={deskSvg.lTop}
+                  width="92"
+                  height={Math.max(6, deskSvg.lBot - deskSvg.lTop)}
+                  rx="2"
+                  class="svg-bar-a"
+                />
+                <text x="214" y={deskSvg.lTop - 6} text-anchor="middle" class="svg-val-lbl">Max {leftEffDesk!.maxCm} cm</text>
+                <text x="214" y={deskSvg.lBot + 14} text-anchor="middle" class="svg-val-lbl">Min {leftEffDesk!.minCm} cm</text>
+                <text x="214" y="280" text-anchor="middle" class="svg-model-lbl">{leftShort}</text>
+
+                {/* Model B Desk Lift Column */}
+                <rect
+                  x="414"
+                  y={deskSvg.rTop}
+                  width="92"
+                  height={Math.max(6, deskSvg.rBot - deskSvg.rTop)}
+                  rx="2"
+                  class="svg-bar-b"
+                />
+                <text x="460" y={deskSvg.rTop - 6} text-anchor="middle" class="svg-val-lbl">Max {rightEffDesk!.maxCm} cm</text>
+                <text x="460" y={deskSvg.rBot + 14} text-anchor="middle" class="svg-val-lbl">Min {rightEffDesk!.minCm} cm</text>
+                <text x="460" y="280" text-anchor="middle" class="svg-model-lbl">{rightShort}</text>
+
+                {/* Live Target Standing Line */}
+                <line
+                  id="eaSvgDeskStandLine"
+                  x1="68"
+                  y1={deskSvg.targetStandY}
+                  x2="646"
+                  y2={deskSvg.targetStandY}
+                  class="svg-target-line"
+                />
+                <rect
+                  id="eaSvgDeskStandPill"
+                  x={deskSvg.standPill.x}
+                  y={deskSvg.standPill.y}
+                  width={deskSvg.standPill.w}
+                  height={deskSvg.standPill.h}
+                  rx="3"
+                  class="svg-target-pill"
+                />
+                <text
+                  id="eaSvgDeskStandLabel"
+                  x={deskSvg.standPill.textX}
+                  y={deskSvg.standPill.textY}
+                  text-anchor="end"
+                  class="svg-target-lbl"
+                >
+                  {deskSvg.standPill.text}
+                </text>
+
+                {/* Live Target Seated Line */}
+                <line
+                  id="eaSvgDeskSitLine"
+                  x1="68"
+                  y1={deskSvg.targetSitY}
+                  x2="646"
+                  y2={deskSvg.targetSitY}
+                  class="svg-target-line"
+                />
+                <rect
+                  id="eaSvgDeskSitPill"
+                  x={deskSvg.sitPill.x}
+                  y={deskSvg.sitPill.y}
+                  width={deskSvg.sitPill.w}
+                  height={deskSvg.sitPill.h}
+                  rx="3"
+                  class="svg-target-pill"
+                />
+                <text
+                  id="eaSvgDeskSitLabel"
+                  x={deskSvg.sitPill.textX}
+                  y={deskSvg.sitPill.textY}
+                  text-anchor="end"
+                  class="svg-target-lbl"
+                >
+                  {deskSvg.sitPill.text}
+                </text>
+              </svg>
+            )
+          )}
+        </div>
+      </div>
+    </section>
+
+    <section class="ea-section" data-track-sec="compare_spec_table">
+      <span class="ea-eyebrow">SIDE-BY-SIDE MILLIMETER DELTA</span>
+      <h2 class="ea-h2">Numeric Specification Comparison</h2>
+
+      <div class="ea-table-wrap">
+        <table class="ea-table">
+          <thead>
+            <tr>
+              <th>Specification</th>
+              <th><a href={`/gear/${left.slug}/`} class="ea-th-link">{left.name}</a></th>
+              <th><a href={`/gear/${right.slug}/`} class="ea-th-link">{right.name}</a></th>
+              <th>Key Delta</th>
+            </tr>
+          </thead>
+          <tbody>
+            {isChair ? (
+              <>
+                <tr>
+                  <th>Seat Height Range</th>
+                  <td class="ea-mono-cell">{left.seatHeightMinCm}–{left.seatHeightMaxCm} cm</td>
+                  <td class="ea-mono-cell">{right.seatHeightMinCm}–{right.seatHeightMaxCm} cm</td>
+                  <td>
+                    {left.seatHeightMinCm === right.seatHeightMinCm
+                      ? 'Identical floor height'
+                      : `${(left.seatHeightMinCm ?? 40) < (right.seatHeightMinCm ?? 40) ? left.name : right.name} drops ${Math.abs((left.seatHeightMinCm ?? 40) - (right.seatHeightMinCm ?? 40)).toFixed(1)} cm lower`}
+                  </td>
+                </tr>
+                <tr>
+                  <th>Seat Depth</th>
+                  <td class="ea-mono-cell">
+                    {left.seatDepthMinCm === left.seatDepthMaxCm
+                      ? `${left.seatDepthMinCm} cm fixed`
+                      : `${left.seatDepthMinCm}–${left.seatDepthMaxCm} cm slide`}
+                  </td>
+                  <td class="ea-mono-cell">
+                    {right.seatDepthMinCm === right.seatDepthMaxCm
+                      ? `${right.seatDepthMinCm} cm fixed`
+                      : `${right.seatDepthMinCm}–${right.seatDepthMaxCm} cm slide`}
+                  </td>
+                  <td>
+                    Max reach: {Math.max(left.seatDepthMaxCm ?? 43, right.seatDepthMaxCm ?? 43)} cm
+                  </td>
+                </tr>
+                <tr>
+                  <th>Armrest Vertical Stroke</th>
+                  <td class="ea-mono-cell">{left.armrestMinCm}–{left.armrestMaxCm} cm</td>
+                  <td class="ea-mono-cell">{right.armrestMinCm}–{right.armrestMaxCm} cm</td>
+                  <td>
+                    {((left.armrestMaxCm ?? 28) - (left.armrestMinCm ?? 17)).toFixed(1)} cm vs {((right.armrestMaxCm ?? 28) - (right.armrestMinCm ?? 17)).toFixed(1)} cm stroke
+                  </td>
+                </tr>
+                <tr>
+                  <th>Manufacturer Height Band</th>
+                  <td class="ea-mono-cell">{left.fitHeightMinCm}–{left.fitHeightMaxCm} cm</td>
+                  <td class="ea-mono-cell">{right.fitHeightMinCm}–{right.fitHeightMaxCm} cm</td>
+                  <td>Verified @ {initHeightCm} cm test point</td>
+                </tr>
+                <tr>
+                  <th>Lumbar System</th>
+                  <td>{left.lumbarType}</td>
+                  <td>{right.lumbarType}</td>
+                  <td>Published spec</td>
+                </tr>
+              </>
+            ) : (
+              <>
+                <tr>
+                  <th>Effective Surface Range (25 mm Top)</th>
+                  <td class="ea-mono-cell">{leftEffDesk!.minCm}–{leftEffDesk!.maxCm} cm</td>
+                  <td class="ea-mono-cell">{rightEffDesk!.minCm}–{rightEffDesk!.maxCm} cm</td>
+                  <td>
+                    {leftEffDesk!.minCm === rightEffDesk!.minCm
+                      ? 'Same effective surface floor'
+                      : `${leftEffDesk!.minCm < rightEffDesk!.minCm ? left.name : right.name} drops ${Math.abs(leftEffDesk!.minCm - rightEffDesk!.minCm).toFixed(1)} cm lower`}
+                  </td>
+                </tr>
+                <tr>
+                  <th>Published Manufacturer Range</th>
+                  <td class="ea-mono-cell">
+                    {left.deskHeightMinCm}–{left.deskHeightMaxCm} cm ({left.deskSpecBasis === 'frame-only' ? 'frame' : 'incl. top'})
+                  </td>
+                  <td class="ea-mono-cell">
+                    {right.deskHeightMinCm}–{right.deskHeightMaxCm} cm ({right.deskSpecBasis === 'frame-only' ? 'frame' : 'incl. top'})
+                  </td>
+                  <td>Normalized above to 25 mm top</td>
+                </tr>
+                <tr>
+                  <th>BIFMA G1-2013 Floor</th>
+                  <td class="ea-mono-cell">{left.bifmaCompliant ? 'Pass (≤ 58 cm)' : 'Fail (> 58 cm)'}</td>
+                  <td class="ea-mono-cell">{right.bifmaCompliant ? 'Pass (≤ 58 cm)' : 'Fail (> 58 cm)'}</td>
+                  <td>Petite barefoot clearance</td>
+                </tr>
+                <tr>
+                  <th>Columns &amp; Stages</th>
+                  <td class="ea-mono-cell">{left.frameColumns}-leg · {left.stageCount}-stage</td>
+                  <td class="ea-mono-cell">{right.frameColumns}-leg · {right.stageCount}-stage</td>
+                  <td>Standing rigidity class</td>
+                </tr>
+                <tr>
+                  <th>Desktop Depth</th>
+                  <td class="ea-mono-cell">{left.desktopDepthCm} cm ({cmToInches(left.desktopDepthCm ?? 75)}")</td>
+                  <td class="ea-mono-cell">{right.desktopDepthCm} cm ({cmToInches(right.desktopDepthCm ?? 75)}")</td>
+                  <td>Optical display viewing arc</td>
+                </tr>
+              </>
+            )}
+            <tr>
+              <th>Max Load Rating</th>
+              <td class="ea-mono-cell">{left.maxLoadKg} kg</td>
+              <td class="ea-mono-cell">{right.maxLoadKg} kg</td>
+              <td>
+                {left.maxLoadKg === right.maxLoadKg
+                  ? 'Equal payload'
+                  : `+${Math.abs(left.maxLoadKg - right.maxLoadKg)} kg on ${left.maxLoadKg > right.maxLoadKg ? left.name : right.name}`}
+              </td>
+            </tr>
+            <tr>
+              <th>Factory Warranty</th>
+              <td class="ea-mono-cell">{left.warrantyYears} years</td>
+              <td class="ea-mono-cell">{right.warrantyYears} years</td>
+              <td>
+                {left.warrantyYears === right.warrantyYears
+                  ? 'Matched warranty'
+                  : `+${Math.abs(left.warrantyYears - right.warrantyYears)} yrs on ${left.warrantyYears > right.warrantyYears ? left.name : right.name}`}
+              </td>
+            </tr>
+            <tr>
+              <th>Street Reference Price</th>
+              <td class="ea-mono-cell">{formatPrice(left, 'en')} / {formatPrice(left, 'de')}</td>
+              <td class="ea-mono-cell">{formatPrice(right, 'en')} / {formatPrice(right, 'de')}</td>
+              <td>
+                {priceDeltaUsd === 0 ? 'Same USD MSRP' : `${cheaperItem.name} saves $${priceDeltaUsd}`}
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="ea-section" data-track-sec="compare_reasons">
+      <div class="ea-two-col">
+        <div class="ea-reason-box">
+          <span class="ea-eyebrow">WHY {left.name.toUpperCase()} WINS</span>
+          <h2 class="ea-h2">Choose {left.name} If…</h2>
+          <ul class="ea-bullet-list">
+            {comp.whyLeftWins.map((pt) => (
+              <li>{pt}</li>
+            ))}
+          </ul>
+          <a href={`/gear/${left.slug}/`} class="ea-inline-link">Read full {left.name} spec sheet →</a>
+        </div>
+
+        <div class="ea-reason-box">
+          <span class="ea-eyebrow">WHY {right.name.toUpperCase()} WINS</span>
+          <h2 class="ea-h2">Choose {right.name} If…</h2>
+          <ul class="ea-bullet-list">
+            {comp.whyRightWins.map((pt) => (
+              <li>{pt}</li>
+            ))}
+          </ul>
+          <a href={`/gear/${right.slug}/`} class="ea-inline-link">Read full {right.name} spec sheet →</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="ea-section" data-track-sec="compare_walk_away">
+      <div class="ea-walkaway-panel">
+        <span class="ea-eyebrow">WHO SHOULD SKIP / WHEN TO WALK AWAY</span>
+        <h2 class="ea-h2">Hard Disqualifiers for Both Models</h2>
+        <p class="ea-walkaway-lead">{comp.walkAwayNote}</p>
+        <div class="ea-two-col ea-walkaway-sub">
+          <div>
+            <strong>Skip {left.name}:</strong>
+            <p>{left.walkAwayWhen}</p>
+          </div>
+          <div>
+            <strong>Skip {right.name}:</strong>
+            <p>{right.walkAwayWhen}</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="ea-section" data-track-sec="compare_height_crossover">
+      <span class="ea-eyebrow">HEIGHT CROSSOVER MATRIX (5'1" – 6'5")</span>
+      <h2 class="ea-h2">Which Model Fits Better at Your Exact Stature?</h2>
+      <div class="ea-table-wrap">
+        <table class="ea-table">
+          <thead>
+            <tr>
+              <th>Stature</th>
+              <th>{left.name}</th>
+              <th>{right.name}</th>
+              <th>Mechanical Pick</th>
+              <th>Simulate</th>
+            </tr>
+          </thead>
+          <tbody>
+            {heightCrossover.map((row) => (
+              <tr>
+                <td class="ea-mono-cell">
+                  <a href={`/height/${row.slug}/`} class="ea-table-link">
+                    {row.imperial} ({row.cm} cm)
+                  </a>
+                </td>
+                <td class="ea-mono-cell">
+                  {row.lf.score}/100{' '}
+                  <span class={`ea-status ea-status-${row.lf.status}`}>{statusLabel(row.lf.status)}</span>
+                </td>
+                <td class="ea-mono-cell">
+                  {row.rf.score}/100{' '}
+                  <span class={`ea-status ea-status-${row.rf.status}`}>{statusLabel(row.rf.status)}</span>
+                </td>
+                <td><strong>{row.pick}</strong></td>
+                <td>
+                  <a href={`/?h=${row.cm}&model=${winner.slug}#studio`} class="ea-mini-link">
+                    Open {row.cm} cm →
+                  </a>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="ea-section" data-track-sec="compare_standards">
+      <div class="ea-provenance-bar">
+        <div class="ea-prov-head">
+          <span class="ea-eyebrow">NORMATIVE STANDARDS &amp; VERIFICATION</span>
+          <span class="ea-verified-stamp">Spec Sheet Verified: {SPEC_VERIFIED_DATE}</span>
+        </div>
+        <div class="ea-std-pills">
+          {keyStandards.map((std) => (
+            <a
+              href={std.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              class="ea-std-pill"
+              title={std.title}
+            >
+              {std.code} ↗
+            </a>
+          ))}
+        </div>
+        <p class="ea-editorial-note">
+          Methodology &amp; ledger audited by <a href="/about/#editorial-board">{EDITORIAL_LEAD.name}</a> ({EDITORIAL_LEAD.role}, {EDITORIAL_LEAD.org}). {MEDICAL_DISCLAIMER}
+        </p>
+      </div>
+    </section>
+
+    <section class="ea-section" data-track-sec="compare_faq">
+      <span class="ea-eyebrow">VERDICT FAQ</span>
+      <h2 class="ea-h2">Direct Questions Answered</h2>
+      <div class="ea-faq-list">
+        {faqEntries.map((f) => (
+          <div class="ea-faq-item">
+            <h3>{f.q}</h3>
+            <p>{f.a}</p>
+          </div>
+        ))}
+      </div>
+    </section>
+
+    {relatedComparisons.length > 0 && (
+      <section class="ea-section" data-track-sec="compare_related">
+        <div class="ea-section-head">
+          <div>
+            <span class="ea-eyebrow">RELATED MATCHUPS</span>
+            <h2 class="ea-h2">{relatedHeading}</h2>
+          </div>
+          <a href="/compare/" class="ea-inline-link">All 18 comparisons →</a>
+        </div>
+        <div class="ea-two-col">
+          {relatedComparisons.map((rc) => (
+            <a href={`/compare/${rc.slug}/`} class="ea-rel-card">
+              <h3>{rc.title} →</h3>
+              <p>{rc.verdictHeadline}</p>
+            </a>
+          ))}
+        </div>
+      </section>
+    )}
+  </article>
+
+  <script type="application/json" id="eaCompareData" set:html={JSON.stringify(comparePayload)} />
+</BaseLayout>
+
+<script is:inline>
+  (function () {
+    var dataEl = document.getElementById('eaCompareData');
+    if (!dataEl) return;
+    var cfg;
+    try {
+      cfg = JSON.parse(dataEl.textContent || '{}');
+    } catch (_) {
+      return;
+    }
+
+    var heightInput = document.getElementById('eaCmpHeight');
+    var heightOut = document.getElementById('eaCmpHeightOut');
+    var weightInput = document.getElementById('eaCmpWeight');
+    var weightEquiv = document.getElementById('eaCmpWeightEquiv');
+    var unitBtn = document.getElementById('eaCmpUnitToggle');
+    var shoeBtns = Array.prototype.slice.call(document.querySelectorAll('.ea-seg-btn[data-shoe]'));
+
+    var leftScoreEl = document.getElementById('eaCmpLeftScore');
+    var leftBadgeEl = document.getElementById('eaCmpLeftBadge');
+    var leftDeltaEl = document.getElementById('eaCmpLeftDelta');
+    var rightScoreEl = document.getElementById('eaCmpRightScore');
+    var rightBadgeEl = document.getElementById('eaCmpRightBadge');
+    var rightDeltaEl = document.getElementById('eaCmpRightDelta');
+    var cardLeft = document.getElementById('eaCmpCardLeft');
+    var cardRight = document.getElementById('eaCmpCardRight');
+    var winnerText = document.getElementById('eaCmpWinnerText');
+    var studioLink = document.getElementById('eaCmpStudioLink');
+
+    var seatLine = document.getElementById('eaSvgChairSeatLine');
+    var seatPill = document.getElementById('eaSvgChairSeatPill');
+    var seatLbl = document.getElementById('eaSvgChairSeatLabel');
+    var depthLine = document.getElementById('eaSvgChairDepthLine');
+    var depthPill = document.getElementById('eaSvgChairDepthPill');
+    var depthLbl = document.getElementById('eaSvgChairDepthLabel');
+    var deskSitLine = document.getElementById('eaSvgDeskSitLine');
+    var deskSitPill = document.getElementById('eaSvgDeskSitPill');
+    var deskSitLbl = document.getElementById('eaSvgDeskSitLabel');
+    var deskStandLine = document.getElementById('eaSvgDeskStandLine');
+    var deskStandPill = document.getElementById('eaSvgDeskStandPill');
+    var deskStandLbl = document.getElementById('eaSvgDeskStandLabel');
+
+    var shoeCm = 2.5;
+    var useImperial = false;
+
+    try {
+      if (window.localStorage && window.localStorage.getItem('ea_units') === 'in') {
+        useImperial = true;
+      }
+    } catch (_) {}
+
+    function r1(n) {
+      return Math.round(n * 10) / 10;
+    }
+
+    function clamp(v, lo, hi) {
+      return Math.max(lo, Math.min(hi, v));
+    }
+
+    function fmtImperialHeight(cm) {
+      var totalIn = Math.round(cm / 2.54);
+      return Math.floor(totalIn / 12) + "'" + (totalIn % 12) + '"';
+    }
+
+    function fmtLen(cm) {
+      return useImperial ? r1(cm / 2.54) + '"' : r1(cm) + ' cm';
+    }
+
+    var aeronMap = { 'herman-miller-aeron-a': 'A', 'herman-miller-aeron-b': 'B', 'herman-miller-aeron-c': 'C' };
+    var aeronRank = { A: 0, B: 1, C: 2 };
+    var secretlabMap = { 'secretlab-titan-evo-s': 'S', 'secretlab-titan-evo-r': 'R', 'secretlab-titan-evo-xl': 'XL' };
+    var secretlabRank = { S: 0, R: 1, XL: 2 };
+
+    function updateTargetPill(pillEl, lblEl, text, lineY, xRight, minY) {
+      var w = Math.max(88, Math.round(text.length * 6.5 + 16));
+      var h = 18;
+      var py = r1(Math.max(minY, lineY - h - 3));
+      if (pillEl) {
+        pillEl.setAttribute('x', String(xRight - w));
+        pillEl.setAttribute('y', String(py));
+        pillEl.setAttribute('width', String(w));
+        pillEl.setAttribute('height', String(h));
+      }
+      if (lblEl) {
+        lblEl.setAttribute('x', String(xRight - 8));
+        lblEl.setAttribute('y', String(r1(py + 12.5)));
+        lblEl.textContent = text;
+      }
+    }
+
+    function scoreSpec(spec, bio) {
+      var penalty = 0;
+      var loadExceeded = false;
+      var sizeMismatchCap = null;
+      var sizeMismatchSteps = 0;
+      var matched2dSku = false;
+      var deltas = [];
+
+      if (spec.category === 'chair') {
+        if (bio.w > spec.maxLoadKg) {
+          loadExceeded = true;
+          penalty += 65;
+          deltas.push('Weight (' + bio.w + ' kg) exceeds ' + spec.maxLoadKg + ' kg rated load limit.');
+        }
+
+        var aeronSku = aeronMap[spec.slug];
+        if (aeronSku) {
+          if (aeronSku === bio.aeronSize) {
+            matched2dSku = true;
+          } else {
+            sizeMismatchSteps = Math.abs(aeronRank[aeronSku] - aeronRank[bio.aeronSize]);
+            var aDir = aeronRank[aeronSku] < aeronRank[bio.aeronSize] ? 'undersized' : 'oversized';
+            penalty += sizeMismatchSteps >= 2 ? 62 : 24;
+            sizeMismatchCap = sizeMismatchSteps >= 2 ? 38 : 62;
+            deltas.push('2D Height × Weight matrix recommends Aeron Size ' + bio.aeronSize + ' (' + bio.h + ' cm / ' + bio.w + ' kg) — Size ' + aeronSku + ' seat width/depth is ' + aDir + '.');
+          }
+        }
+
+        var secretlabSku = secretlabMap[spec.slug];
+        if (secretlabSku) {
+          if (secretlabSku === bio.secretlabSize) {
+            matched2dSku = true;
+          } else {
+            sizeMismatchSteps = Math.abs(secretlabRank[secretlabSku] - secretlabRank[bio.secretlabSize]);
+            var sDir = secretlabRank[secretlabSku] < secretlabRank[bio.secretlabSize] ? 'undersized' : 'oversized';
+            penalty += sizeMismatchSteps >= 2 ? 62 : 24;
+            sizeMismatchCap = sizeMismatchSteps >= 2 ? 38 : 62;
+            deltas.push('2D Height × Weight matrix recommends TITAN Evo Size ' + bio.secretlabSize + ' (' + bio.h + ' cm / ' + bio.w + ' kg) — Size ' + secretlabSku + ' seat width/depth is ' + sDir + '.');
+          }
+        }
+
+        if (bio.popliteal < spec.seatHeightMinCm) {
+          var dLow = r1(spec.seatHeightMinCm - bio.popliteal);
+          penalty += Math.min(45, Math.round(dLow * 12));
+          deltas.push('Seat min (' + fmtLen(spec.seatHeightMinCm) + ') is ' + Math.round(dLow * 10) + ' mm above target — footrest needed.');
+        } else if (bio.popliteal > spec.seatHeightMaxCm) {
+          var dHi = r1(bio.popliteal - spec.seatHeightMaxCm);
+          penalty += Math.min(45, Math.round(dHi * 12));
+          deltas.push('Seat max (' + fmtLen(spec.seatHeightMaxCm) + ') stops ' + Math.round(dHi * 10) + ' mm short of target.');
+        } else {
+          deltas.push('Seat height (' + fmtLen(bio.popliteal) + ') sits cleanly inside ' + fmtLen(spec.seatHeightMinCm) + '–' + fmtLen(spec.seatHeightMaxCm) + '.');
+        }
+
+        if (bio.buttockPop < spec.seatDepthMinCm - 1.5) {
+          penalty += Math.min(38, Math.round(r1(spec.seatDepthMinCm - bio.buttockPop) * 8));
+        } else if (bio.buttockPop > spec.seatDepthMaxCm + 2.0) {
+          penalty += Math.min(30, Math.round(r1(bio.buttockPop - spec.seatDepthMaxCm) * 6));
+        }
+
+        if (bio.sitElbowRest < spec.armrestMinCm) {
+          penalty += Math.min(18, Math.round(r1(spec.armrestMinCm - bio.sitElbowRest) * 6));
+        } else if (bio.sitElbowRest > spec.armrestMaxCm) {
+          penalty += Math.min(18, Math.round(r1(bio.sitElbowRest - spec.armrestMaxCm) * 6));
+        }
+
+        if (!matched2dSku) {
+          if (bio.h < spec.fitHeightMinCm) {
+            penalty += Math.min(25, Math.round(spec.fitHeightMinCm - bio.h) * 2);
+          } else if (bio.h > spec.fitHeightMaxCm) {
+            penalty += Math.min(25, Math.round(bio.h - spec.fitHeightMaxCm) * 2);
+          }
+        }
+      } else {
+        var dMin = spec.effectiveDeskMinCm;
+        var dMax = spec.effectiveDeskMaxCm;
+        if (bio.sitElbow < dMin) {
+          var sDiff = r1(dMin - bio.sitElbow);
+          penalty += Math.min(50, Math.round(sDiff * 9));
+          deltas.push('Surface min (' + fmtLen(dMin) + ') sits ' + Math.round(sDiff * 10) + ' mm above seated elbow (' + fmtLen(bio.sitElbow) + ').');
+        } else if (bio.standElbow > dMax) {
+          var stDiff = r1(bio.standElbow - dMax);
+          penalty += Math.min(50, Math.round(stDiff * 9));
+          deltas.push('Surface max (' + fmtLen(dMax) + ') stops ' + Math.round(stDiff * 10) + ' mm short of standing elbow (' + fmtLen(bio.standElbow) + ').');
+        } else {
+          deltas.push('Clears both seated (' + fmtLen(bio.sitElbow) + ') and standing (' + fmtLen(bio.standElbow) + ') targets cleanly.');
+        }
+
+        if (bio.standElbow > dMax && bio.sitElbow < dMin) {
+          penalty += Math.min(50, Math.round(r1(bio.standElbow - dMax) * 9));
+        }
+
+        if (spec.desktopDepthCm < bio.viewMin) {
+          penalty += Math.min(16, Math.round(r1(bio.viewMin - spec.desktopDepthCm) * 2));
+        }
+      }
+
+      var score = Math.max(5, Math.min(100, 100 - penalty));
+      if (sizeMismatchCap !== null) score = Math.min(score, sizeMismatchCap);
+      if (loadExceeded) score = Math.min(score, 35);
+      var status = (loadExceeded || sizeMismatchSteps >= 2) ? 'mismatch' : score >= 82 ? 'exact' : score >= 58 ? 'marginal' : 'mismatch';
+      var label = status === 'exact' ? 'EXACT FIT' : status === 'marginal' ? 'WORKABLE' : 'MISMATCH';
+      return { score: score, status: status, label: label, delta: deltas[0] || '' };
+    }
+
+    function syncUnitUI() {
+      if (unitBtn) {
+        unitBtn.textContent = useImperial ? 'Units: IN / LB' : 'Units: CM / KG';
+        unitBtn.setAttribute('aria-pressed', useImperial ? 'true' : 'false');
+      }
+    }
+
+    function syncShoeUI() {
+      shoeBtns.forEach(function (b) {
+        var act = Number(b.getAttribute('data-shoe')) === shoeCm;
+        b.classList.toggle('is-active', act);
+        b.setAttribute('aria-pressed', act ? 'true' : 'false');
+      });
+    }
+
+    (function hydrateFromQuery() {
+      try {
+        var qs = new URLSearchParams(window.location.search);
+        var rawH = qs.get('h');
+        if (rawH !== null && rawH !== '') {
+          var qh = Number(rawH);
+          if (isFinite(qh) && heightInput) {
+            heightInput.value = String(clamp(Math.round(qh), 145, 208));
+          }
+        }
+        var rawW = qs.get('w');
+        if (rawW === null || rawW === '') rawW = qs.get('weight');
+        if (rawW !== null && rawW !== '') {
+          var qw = Number(rawW);
+          if (isFinite(qw) && weightInput) {
+            weightInput.value = String(clamp(Math.round(qw), 40, 180));
+          }
+        }
+        var qShoe = qs.get('shoe');
+        if (qShoe === '0' || qShoe === '2.5' || qShoe === '3.5') {
+          shoeCm = Number(qShoe);
+        }
+        var qUnit = (qs.get('unit') || '').toLowerCase();
+        if (qUnit === 'in') useImperial = true;
+        else if (qUnit === 'cm') useImperial = false;
+      } catch (_) {}
+    })();
+
+    function updateAll() {
+      var h = clamp(Number(heightInput ? heightInput.value : 175) || 175, 145, 208);
+      var rawW = Number(weightInput ? weightInput.value : 75);
+      var w = clamp(isFinite(rawW) && rawW > 0 ? Math.round(rawW) : 75, 40, 180);
+
+      if (heightOut) {
+        heightOut.textContent = useImperial
+          ? fmtImperialHeight(h) + ' (' + h + ' cm)'
+          : h + ' cm (' + fmtImperialHeight(h) + ')';
+      }
+      if (weightEquiv) {
+        weightEquiv.textContent = Math.round(w * 2.20462) + ' lb';
+      }
+
+      var aeronSize =
+        (h <= 162 && w <= 68) || (h <= 157 && w <= 75)
+          ? 'A'
+          : h >= 183 || w >= 105 || (h >= 178 && w >= 95)
+            ? 'C'
+            : 'B';
+      var secretlabSize =
+        h <= 169 && w <= 90
+          ? 'S'
+          : h >= 190 || w > 100 || (h >= 181 && w >= 95)
+            ? 'XL'
+            : 'R';
+
+      var bio = {
+        h: h,
+        w: w,
+        popliteal: r1(h * 0.246 + shoeCm),
+        buttockPop: r1(h * 0.285 - 6.0),
+        sitElbowRest: r1(h * 0.135),
+        sitElbow: r1(r1(h * 0.246 + shoeCm) + r1(h * 0.135)),
+        standElbow: r1(h * 0.625 + shoeCm),
+        viewMin: h >= 183 ? 66 : 56,
+        aeronSize: aeronSize,
+        secretlabSize: secretlabSize,
+      };
+
+      var lf = scoreSpec(cfg.left, bio);
+      var rf = scoreSpec(cfg.right, bio);
+
+      if (leftScoreEl) leftScoreEl.textContent = lf.score + '/100';
+      if (leftBadgeEl) {
+        leftBadgeEl.textContent = lf.label;
+        leftBadgeEl.className = 'ea-status ea-status-' + lf.status;
+      }
+      if (leftDeltaEl) leftDeltaEl.textContent = lf.delta;
+
+      if (rightScoreEl) rightScoreEl.textContent = rf.score + '/100';
+      if (rightBadgeEl) {
+        rightBadgeEl.textContent = rf.label;
+        rightBadgeEl.className = 'ea-status ea-status-' + rf.status;
+      }
+      if (rightDeltaEl) rightDeltaEl.textContent = rf.delta;
+
+      var pickSpec = lf.score > rf.score ? cfg.left : rf.score > lf.score ? cfg.right : (cfg.defaultWinnerSlug === cfg.left.slug ? cfg.left : cfg.right);
+      if (cardLeft) cardLeft.classList.toggle('is-personal-win', lf.score > rf.score);
+      if (cardRight) cardRight.classList.toggle('is-personal-win', rf.score > lf.score);
+
+      if (winnerText) {
+        if (lf.score === rf.score) {
+          winnerText.textContent = 'Mechanical Tie (' + lf.score + '/100) at ' + h + ' cm — Editorial Pick: ' + pickSpec.name;
+        } else {
+          winnerText.textContent =
+            pickSpec.name +
+            ' wins for ' +
+            h +
+            ' cm / ' +
+            w +
+            ' kg (' +
+            Math.max(lf.score, rf.score) +
+            ' vs ' +
+            Math.min(lf.score, rf.score) +
+            ')';
+        }
+      }
+
+      if (studioLink) {
+        studioLink.setAttribute('href', '/?h=' + h + '&shoe=' + shoeCm + '&w=' + w + '&model=' + pickSpec.slug + '#studio');
+      }
+
+      // Live move SVG target lines + crisp target label pills
+      if (cfg.isChair) {
+        var ySeat = r1(228 - ((clamp(bio.popliteal, 34, 58) - 34) / 24) * 184);
+        var yDepth = r1(228 - ((clamp(bio.buttockPop, 35, 53) - 35) / 18) * 184);
+        if (seatLine) {
+          seatLine.setAttribute('y1', String(ySeat));
+          seatLine.setAttribute('y2', String(ySeat));
+        }
+        updateTargetPill(seatPill, seatLbl, 'Target ' + fmtLen(bio.popliteal), ySeat, 316, 26);
+        if (depthLine) {
+          depthLine.setAttribute('y1', String(yDepth));
+          depthLine.setAttribute('y2', String(yDepth));
+        }
+        updateTargetPill(depthPill, depthLbl, 'Target ' + fmtLen(bio.buttockPop), yDepth, 652, 26);
+      } else {
+        var ySit = r1(246 - ((clamp(bio.sitElbow, 50, 138) - 50) / 88) * 206);
+        var yStand = r1(246 - ((clamp(bio.standElbow, 50, 138) - 50) / 88) * 206);
+        if (deskSitLine) {
+          deskSitLine.setAttribute('y1', String(ySit));
+          deskSitLine.setAttribute('y2', String(ySit));
+        }
+        updateTargetPill(deskSitPill, deskSitLbl, 'Seated Target: ' + fmtLen(bio.sitElbow), ySit, 646, 28);
+        if (deskStandLine) {
+          deskStandLine.setAttribute('y1', String(yStand));
+          deskStandLine.setAttribute('y2', String(yStand));
+        }
+        updateTargetPill(deskStandPill, deskStandLbl, 'Standing Target: ' + fmtLen(bio.standElbow), yStand, 646, 28);
+      }
+    }
+
+    if (heightInput) heightInput.addEventListener('input', updateAll);
+    if (weightInput) weightInput.addEventListener('input', updateAll);
+
+    shoeBtns.forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        shoeCm = Number(btn.getAttribute('data-shoe')) || 0;
+        syncShoeUI();
+        updateAll();
+      });
+    });
+
+    if (unitBtn) {
+      unitBtn.addEventListener('click', function () {
+        useImperial = !useImperial;
+        try {
+          if (window.localStorage) window.localStorage.setItem('ea_units', useImperial ? 'in' : 'cm');
+        } catch (_) {}
+        syncUnitUI();
+        updateAll();
+      });
+    }
+
+    syncShoeUI();
+    syncUnitUI();
+    updateAll();
+  })();
+</script>
+
+<style>
+  .ea-shell {
+    max-width: 72rem;
+    margin: 0 auto;
+    padding: 2rem 1.25rem 4.5rem;
+    color: var(--ink);
+    font-family: var(--font-sans);
+  }
+  .ea-crumb {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    color: var(--ink-3, var(--muted));
+    margin-bottom: 1.5rem;
+  }
+  .ea-crumb a {
+    color: var(--ink-2, var(--muted));
+    text-decoration: none;
+  }
+  .ea-crumb a:hover {
+    color: var(--accent);
+  }
+  .ea-section {
+    padding-bottom: 2.5rem;
+    margin-bottom: 2.5rem;
+    border-bottom: 1px solid var(--hairline, var(--border));
+  }
+  .ea-section:last-child {
+    border-bottom: none;
+    margin-bottom: 0;
+    padding-bottom: 0;
+  }
+  .ea-eyebrow-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    margin-bottom: 0.5rem;
+  }
+  .ea-eyebrow {
+    display: block;
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    letter-spacing: 0.13em;
+    text-transform: uppercase;
+    color: var(--ink-3, var(--muted));
+    margin-bottom: 0.45rem;
+  }
+  .ea-eyebrow-bar .ea-eyebrow {
+    margin-bottom: 0;
+  }
+  .ea-verified-stamp {
+    display: inline-block;
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    padding: 0.16rem 0.5rem;
+    border: 1px solid var(--hairline, var(--border));
+    background: var(--bg-stage, var(--surface));
+    color: var(--ink-2, var(--muted));
+  }
+  :global(html[data-theme='noir']) .ea-verified-stamp,
+  :global(html[data-theme='dark']) .ea-verified-stamp {
+    border-color: rgba(255, 255, 255, 0.18);
+    color: #d4d4d0;
+  }
+  .ea-h1 {
+    font-family: var(--font-serif, 'Instrument Serif', Georgia, serif);
+    font-size: clamp(2rem, 4.1vw, 3.2rem);
+    line-height: 1.08;
+    font-weight: 400;
+    letter-spacing: -0.02em;
+    margin: 0 0 1.25rem;
+  }
+  .ea-h2 {
+    font-family: var(--font-serif, 'Instrument Serif', Georgia, serif);
+    font-size: clamp(1.45rem, 2.4vw, 2rem);
+    font-weight: 400;
+    margin: 0 0 1rem;
+  }
+  .ea-verdict-card {
+    background: var(--bg-stage, var(--surface));
+    border: 1px solid var(--hairline, var(--border));
+    border-top: 3px solid var(--accent);
+    padding: 1.4rem;
+  }
+  .ea-verdict-top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    margin-bottom: 0.75rem;
+  }
+  .ea-winner-badge {
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    font-weight: 600;
+    padding: 0.25rem 0.6rem;
+    background: color-mix(in srgb, var(--accent) 16%, transparent);
+    color: var(--accent);
+  }
+  :global(html[data-theme='noir']) .ea-winner-badge,
+  :global(html[data-theme='dark']) .ea-winner-badge {
+    background: rgba(217, 107, 67, 0.22);
+    color: #F08A64;
+  }
+  .ea-mono-meta {
+    font-family: var(--font-mono);
+    font-size: 0.74rem;
+    color: var(--ink-3, var(--muted));
+    font-variant-numeric: tabular-nums;
+  }
+  .ea-verdict-headline {
+    font-size: 1.06rem;
+    line-height: 1.6;
+    font-weight: 500;
+    color: var(--ink);
+    margin: 0 0 1rem;
+  }
+  .ea-disclosure {
+    font-size: 0.75rem;
+    color: var(--ink-3, var(--muted));
+    margin: 0;
+  }
+  .ea-disclosure-top {
+    margin: 0 0 0.85rem;
+  }
+  .ea-dual-ctas {
+    display: grid;
+    grid-template-columns: repeat(1, minmax(0, 1fr));
+    gap: 0.85rem;
+  }
+  @media (min-width: 768px) {
+    .ea-dual-ctas {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  .ea-cta-col {
+    background: var(--bg);
+    border: 1px solid var(--hairline, var(--border));
+    padding: 1rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+  }
+  .ea-cta-col strong {
+    font-size: 0.96rem;
+    color: var(--ink);
+  }
+  .ea-btn-pair {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+  .ea-btn-primary {
+    flex: 1;
+    text-align: center;
+    padding: 0.6rem 0.9rem;
+    background: var(--accent-btn, #A84422);
+    color: var(--accent-btn-ink, #ffffff);
+    font-size: 0.82rem;
+    font-weight: 600;
+    text-decoration: none;
+    white-space: nowrap;
+    border: none;
+    cursor: pointer;
+  }
+  :global(html[data-theme='noir']) .ea-btn-primary,
+  :global(html[data-theme='dark']) .ea-btn-primary {
+    background: #D96B43;
+    color: #0E0E0D;
+  }
+  .ea-btn-primary:hover {
+    filter: brightness(0.92);
+  }
+  .ea-btn-ghost {
+    font-family: var(--font-mono);
+    font-size: 0.74rem;
+    padding: 0.6rem 0.8rem;
+    border: 1px solid var(--hairline, var(--border));
+    color: var(--ink);
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  .ea-btn-ghost:hover {
+    border-color: var(--accent);
+  }
+
+  /* Interactive Matchup Lab + 1:1 Envelope SVG */
+  .ea-matchup-lab {
+    background: var(--bg-stage, var(--surface));
+    border: 1px solid var(--hairline, var(--border));
+    padding: 1.35rem;
+    display: flex;
+    flex-direction: column;
+    gap: 1.15rem;
+  }
+  .ea-lab-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
+  .ea-lab-title {
+    margin-bottom: 0;
+  }
+  .ea-unit-btn {
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    padding: 0.42rem 0.75rem;
+    background: var(--bg);
+    color: var(--ink);
+    border: 1px solid var(--hairline, var(--border));
+    cursor: pointer;
+  }
+  .ea-unit-btn:hover {
+    border-color: var(--accent);
+  }
+  .ea-lab-controls {
+    display: grid;
+    grid-template-columns: repeat(1, minmax(0, 1fr));
+    gap: 1rem;
+  }
+  @media (min-width: 860px) {
+    .ea-lab-controls {
+      grid-template-columns: 1.35fr 1.25fr 0.8fr;
+      align-items: end;
+    }
+  }
+  .ea-lab-field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+    min-width: 0;
+  }
+  .ea-lab-label-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 0.5rem;
+  }
+  .ea-lab-field label,
+  .ea-field-label {
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--ink-3, var(--muted));
+  }
+  .ea-lab-output {
+    font-family: var(--font-mono);
+    font-size: 0.84rem;
+    font-weight: 600;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+  }
+  .ea-range-input {
+    width: 100%;
+    accent-color: var(--accent);
+    cursor: pointer;
+  }
+  .ea-range-ticks {
+    display: flex;
+    justify-content: space-between;
+    font-family: var(--font-mono);
+    font-size: 0.65rem;
+    color: var(--ink-3, var(--muted));
+  }
+  .ea-seg-group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+  }
+  .ea-seg-btn {
+    flex: 1 1 auto;
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    padding: 0.45rem 0.55rem;
+    background: var(--bg);
+    color: var(--ink-2, var(--muted));
+    border: 1px solid var(--hairline, var(--border));
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .ea-seg-btn.is-active,
+  .ea-seg-btn:hover {
+    border-color: var(--accent);
+    color: var(--ink);
+    background: color-mix(in srgb, var(--accent) 14%, transparent);
+  }
+  .ea-weight-row {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+  }
+  .ea-num-input {
+    width: 5.25rem;
+    padding: 0.45rem 0.55rem;
+    font-family: var(--font-mono);
+    font-size: 0.86rem;
+    background: var(--bg);
+    color: var(--ink);
+    border: 1px solid var(--hairline, var(--border));
+  }
+  .ea-weight-equiv {
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    color: var(--ink-3, var(--muted));
+  }
+  .ea-live-scores {
+    display: grid;
+    grid-template-columns: repeat(1, minmax(0, 1fr));
+    gap: 0.85rem;
+  }
+  @media (min-width: 720px) {
+    .ea-live-scores {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  .ea-score-card {
+    background: var(--bg);
+    border: 1px solid var(--hairline, var(--border));
+    padding: 0.95rem 1rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+  }
+  .ea-score-card.is-personal-win {
+    border-color: var(--accent);
+  }
+  .ea-score-card-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+  .ea-score-card-top .ea-eyebrow {
+    margin-bottom: 0;
+  }
+  .ea-score-card-mid {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+  .ea-score-card-mid strong {
+    font-size: 0.95rem;
+    color: var(--ink);
+  }
+  .ea-score-big {
+    font-family: var(--font-mono);
+    font-size: 1.25rem;
+    font-weight: 700;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+  }
+  .ea-score-delta {
+    font-size: 0.8rem;
+    line-height: 1.45;
+    color: var(--ink-2, var(--muted));
+    margin: 0;
+  }
+  .ea-personal-banner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.85rem;
+    padding: 0.95rem 1rem;
+    background: var(--bg);
+    border: 1px solid var(--hairline, var(--border));
+    border-left: 3px solid var(--accent);
+  }
+  .ea-personal-text .ea-eyebrow {
+    margin-bottom: 0.2rem;
+  }
+  .ea-personal-headline {
+    font-size: 0.96rem;
+    font-weight: 600;
+    color: var(--ink);
+    margin: 0;
+  }
+  .ea-personal-cta {
+    flex: 0 0 auto;
+    padding: 0.6rem 1rem;
+  }
+
+  /* Architectural Envelope SVG */
+  .ea-svg-stage {
+    background: var(--bg);
+    border: 1px solid var(--hairline, var(--border));
+    padding: 1rem;
+  }
+  .ea-svg-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    margin-bottom: 0.65rem;
+  }
+  .ea-svg-head .ea-eyebrow {
+    margin-bottom: 0;
+  }
+  .ea-svg-legend {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.65rem;
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    color: var(--ink-2, var(--muted));
+  }
+  .ea-leg-swatch {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    vertical-align: middle;
+    margin-right: 0.2rem;
+  }
+  .ea-leg-a {
+    background: #334155;
+  }
+  .ea-leg-b {
+    background: #0F766E;
+  }
+  :global(html[data-theme='noir']) .ea-leg-a,
+  :global(html[data-theme='dark']) .ea-leg-a {
+    background: #64748b;
+  }
+  :global(html[data-theme='noir']) .ea-leg-b,
+  :global(html[data-theme='dark']) .ea-leg-b {
+    background: #2dd4bf;
+  }
+  .ea-leg-line {
+    display: inline-block;
+    width: 14px;
+    height: 0;
+    border-top: 2px dashed #C2522B;
+    vertical-align: middle;
+    margin-right: 0.2rem;
+  }
+  .ea-envelope-svg {
+    display: block;
+    width: 100%;
+    height: auto;
+    max-width: 100%;
+  }
+  .ea-envelope-svg :global(.svg-panel-title) {
+    font-family: var(--font-mono, monospace);
+    font-size: 10.5px;
+    letter-spacing: 0.08em;
+    fill: var(--ink-3, #6b6863);
+    font-weight: 600;
+  }
+  .ea-envelope-svg :global(.svg-grid) {
+    stroke: var(--hairline, #e2dfd9);
+    stroke-width: 1;
+    stroke-dasharray: 2 3;
+  }
+  .ea-envelope-svg :global(.svg-base) {
+    stroke: var(--ink-3, #7a7670);
+    stroke-width: 1.2;
+  }
+  .ea-envelope-svg :global(.svg-divider) {
+    stroke: var(--hairline, #dcd8d0);
+    stroke-width: 1;
+  }
+  .ea-envelope-svg :global(.svg-axis-lbl) {
+    font-family: var(--font-mono, monospace);
+    font-size: 10px;
+    fill: var(--ink-3, #6b6863);
+  }
+  .ea-envelope-svg :global(.svg-val-lbl) {
+    font-family: var(--font-mono, monospace);
+    font-size: 10.5px;
+    font-weight: 600;
+    fill: var(--ink, #171614);
+  }
+  .ea-envelope-svg :global(.svg-model-lbl) {
+    font-family: var(--font-mono, monospace);
+    font-size: 10.5px;
+    fill: var(--ink-2, #4b4843);
+  }
+  .ea-envelope-svg :global(.svg-bar-a) {
+    fill: rgba(51, 65, 85, 0.22);
+    stroke: #334155;
+    stroke-width: 1.6;
+  }
+  .ea-envelope-svg :global(.svg-bar-b) {
+    fill: rgba(15, 118, 110, 0.2);
+    stroke: #0F766E;
+    stroke-width: 1.6;
+  }
+  :global(html[data-theme='noir']) .ea-envelope-svg :global(.svg-bar-a),
+  :global(html[data-theme='dark']) .ea-envelope-svg :global(.svg-bar-a) {
+    fill: rgba(148, 163, 184, 0.25);
+    stroke: #94a3b8;
+  }
+  :global(html[data-theme='noir']) .ea-envelope-svg :global(.svg-bar-b),
+  :global(html[data-theme='dark']) .ea-envelope-svg :global(.svg-bar-b) {
+    fill: rgba(45, 212, 191, 0.22);
+    stroke: #2dd4bf;
+  }
+  .ea-envelope-svg :global(.svg-bifma-band) {
+    fill: rgba(22, 163, 74, 0.14);
+    stroke: rgba(22, 163, 74, 0.45);
+    stroke-width: 1;
+  }
+  .ea-envelope-svg :global(.svg-bifma-lbl) {
+    font-family: var(--font-mono, monospace);
+    font-size: 9.5px;
+    fill: #15803d;
+    font-weight: 600;
+  }
+  :global(html[data-theme='noir']) .ea-envelope-svg :global(.svg-bifma-lbl),
+  :global(html[data-theme='dark']) .ea-envelope-svg :global(.svg-bifma-lbl) {
+    fill: #4ade80;
+  }
+  .ea-envelope-svg :global(.svg-target-line) {
+    stroke: #C2522B;
+    stroke-width: 1.8;
+    stroke-dasharray: 5 4;
+  }
+  .ea-envelope-svg :global(.svg-target-pill) {
+    fill: var(--bg, #F5F5F3);
+    fill-opacity: 0.96;
+    stroke: #C2522B;
+    stroke-width: 1.1;
+  }
+  .ea-envelope-svg :global(.svg-target-lbl) {
+    font-family: var(--font-mono, monospace);
+    font-size: 10.5px;
+    font-weight: 700;
+    fill: #A84422;
+  }
+  :global(html[data-theme='noir']) .ea-envelope-svg :global(.svg-target-line),
+  :global(html[data-theme='dark']) .ea-envelope-svg :global(.svg-target-line) {
+    stroke: #F08A64;
+  }
+  :global(html[data-theme='noir']) .ea-envelope-svg :global(.svg-target-pill),
+  :global(html[data-theme='dark']) .ea-envelope-svg :global(.svg-target-pill) {
+    fill: var(--bg, #0E0E0D);
+    fill-opacity: 0.96;
+    stroke: #F08A64;
+  }
+  :global(html[data-theme='noir']) .ea-envelope-svg :global(.svg-target-lbl),
+  :global(html[data-theme='dark']) .ea-envelope-svg :global(.svg-target-lbl) {
+    fill: #F08A64;
+  }
+
+  /* Status Badges */
+  .ea-status {
+    display: inline-block;
+    font-family: var(--font-mono);
+    font-size: 0.66rem;
+    padding: 0.16rem 0.46rem;
+    white-space: nowrap;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+  }
+  .ea-status-exact {
+    color: #15803d;
+    background: color-mix(in srgb, #16a34a 14%, transparent);
+  }
+  .ea-status-marginal {
+    color: #b45309;
+    background: color-mix(in srgb, #d97706 14%, transparent);
+  }
+  .ea-status-mismatch {
+    color: #b91c1c;
+    background: color-mix(in srgb, #dc2626 14%, transparent);
+  }
+  :global(html[data-theme='noir']) .ea-status-exact,
+  :global(html[data-theme='dark']) .ea-status-exact {
+    color: #4ade80;
+    background: rgba(74, 222, 128, 0.16);
+  }
+  :global(html[data-theme='noir']) .ea-status-marginal,
+  :global(html[data-theme='dark']) .ea-status-marginal {
+    color: #fbbf24;
+    background: rgba(251, 191, 36, 0.16);
+  }
+  :global(html[data-theme='noir']) .ea-status-mismatch,
+  :global(html[data-theme='dark']) .ea-status-mismatch {
+    color: #f87171;
+    background: rgba(248, 113, 113, 0.18);
+  }
+
+  .ea-table-wrap {
+    overflow-x: auto;
+    border: 1px solid var(--hairline, var(--border));
+    background: var(--bg-stage, var(--surface));
+  }
+  .ea-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.84rem;
+    text-align: left;
+  }
+  .ea-table th {
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--ink-3, var(--muted));
+    padding: 0.75rem 0.9rem;
+    border-bottom: 1px solid var(--hairline, var(--border));
+  }
+  .ea-table tbody th {
+    color: var(--ink);
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .ea-table td {
+    padding: 0.75rem 0.9rem;
+    border-bottom: 1px solid var(--hairline, var(--border));
+    color: var(--ink-2, var(--muted));
+  }
+  .ea-table tr:last-child td,
+  .ea-table tr:last-child th {
+    border-bottom: none;
+  }
+  .ea-th-link,
+  .ea-table-link {
+    color: var(--ink);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+  .ea-table-link:hover,
+  .ea-th-link:hover {
+    color: var(--accent);
+  }
+  .ea-mono-cell {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    color: var(--ink) !important;
+    white-space: nowrap;
+  }
+  .ea-two-col {
+    display: grid;
+    grid-template-columns: repeat(1, minmax(0, 1fr));
+    gap: 1rem;
+  }
+  @media (min-width: 768px) {
+    .ea-two-col {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  .ea-reason-box {
+    background: var(--bg-stage, var(--surface));
+    border: 1px solid var(--hairline, var(--border));
+    padding: 1.3rem;
+    display: flex;
+    flex-direction: column;
+  }
+  .ea-bullet-list {
+    margin: 0 0 1rem;
+    padding-left: 1.15rem;
+    display: grid;
+    gap: 0.55rem;
+    font-size: 0.9rem;
+    line-height: 1.55;
+    color: var(--ink-2, var(--muted));
+    flex: 1;
+  }
+  .ea-inline-link {
+    font-family: var(--font-mono);
+    font-size: 0.76rem;
+    color: var(--accent);
+    text-decoration: none;
+  }
+  .ea-inline-link:hover {
+    text-decoration: underline;
+  }
+  .ea-walkaway-panel {
+    background: var(--bg-stage, var(--surface));
+    border: 1px solid var(--hairline, var(--border));
+    border-left: 3px solid var(--accent);
+    padding: 1.35rem;
+  }
+  .ea-walkaway-lead {
+    font-size: 0.96rem;
+    line-height: 1.65;
+    color: var(--ink);
+    margin: 0 0 1rem;
+  }
+  .ea-walkaway-sub {
+    padding-top: 0.9rem;
+    border-top: 1px solid var(--hairline, var(--border));
+    font-size: 0.86rem;
+    line-height: 1.6;
+    color: var(--ink-2, var(--muted));
+  }
+  .ea-walkaway-sub strong {
+    display: block;
+    color: var(--ink);
+    margin-bottom: 0.25rem;
+  }
+  .ea-walkaway-sub p {
+    margin: 0;
+  }
+  .ea-mini-link {
+    font-family: var(--font-mono);
+    font-size: 0.74rem;
+    color: var(--accent);
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  .ea-provenance-bar {
+    background: var(--bg-stage, var(--surface));
+    border: 1px solid var(--hairline, var(--border));
+    padding: 1.05rem 1.2rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.7rem;
+  }
+  .ea-prov-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+  .ea-prov-head .ea-eyebrow {
+    margin-bottom: 0;
+  }
+  .ea-std-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+  }
+  .ea-std-pill {
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    padding: 0.24rem 0.58rem;
+    border: 1px solid var(--hairline, var(--border));
+    background: var(--bg);
+    color: var(--ink);
+    text-decoration: none;
+  }
+  .ea-std-pill:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+  .ea-editorial-note {
+    font-size: 0.75rem;
+    line-height: 1.55;
+    color: var(--ink-3, var(--muted));
+    margin: 0;
+    padding-top: 0.6rem;
+    border-top: 1px solid var(--hairline, var(--border));
+  }
+  .ea-editorial-note a {
+    color: var(--ink);
+    text-decoration: underline;
+  }
+  .ea-faq-list {
+    display: grid;
+    gap: 0.85rem;
+  }
+  .ea-faq-item {
+    background: var(--bg-stage, var(--surface));
+    border: 1px solid var(--hairline, var(--border));
+    padding: 1.1rem 1.25rem;
+  }
+  .ea-faq-item h3 {
+    font-size: 0.95rem;
+    font-weight: 600;
+    color: var(--ink);
+    margin: 0 0 0.4rem;
+  }
+  .ea-faq-item p {
+    font-size: 0.88rem;
+    line-height: 1.6;
+    color: var(--ink-2, var(--muted));
+    margin: 0;
+  }
+  .ea-section-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
+  .ea-rel-card {
+    display: block;
+    background: var(--bg-stage, var(--surface));
+    border: 1px solid var(--hairline, var(--border));
+    padding: 1.15rem;
+    text-decoration: none;
+  }
+  .ea-rel-card:hover {
+    border-color: var(--accent);
+  }
+  .ea-rel-card h3 {
+    font-family: var(--font-serif, 'Instrument Serif', Georgia, serif);
+    font-size: 1.25rem;
+    font-weight: 400;
+    color: var(--ink);
+    margin: 0 0 0.35rem;
+  }
+  .ea-rel-card p {
+    font-size: 0.85rem;
+    line-height: 1.5;
+    color: var(--ink-2, var(--muted));
+    margin: 0;
+  }
+</style>

@@ -1,0 +1,52 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import PrivacyPolicy from '@mf/core/legal/PrivacyPolicy.astro';
+import { SITE } from '../config/site';
+
+const title = `Privacy Policy | ${SITE.name}`;
+const description =
+  'Privacy Policy for ErgoAtlas: browser-local calculations, retention windows, analytics disclosures, and GDPR/CCPA data rights.';
+
+const breadcrumbLd = {
+  '@context': 'https://schema.org',
+  '@type': 'BreadcrumbList',
+  itemListElement: [
+    { '@type': 'ListItem', position: 1, name: 'Home', item: `${SITE.url}/` },
+    { '@type': 'ListItem', position: 2, name: 'Privacy Policy', item: `${SITE.url}/privacy/` },
+  ],
+};
+---
+
+<BaseLayout
+  title={title}
+  description={description}
+  canonical={`${SITE.url}/privacy/`}
+  pageType="legal-privacy"
+  jsonLd={breadcrumbLd}
+>
+  <div class="ea-legal-shell" data-track-sec="legal_privacy">
+    <PrivacyPolicy site={SITE} />
+  </div>
+</BaseLayout>
+
+<style>
+  .ea-legal-shell :global(article) {
+    font-family: var(--font-sans);
+    color: var(--ink-2, var(--muted)) !important;
+  }
+  .ea-legal-shell :global(h1) {
+    font-family: var(--font-serif, 'Instrument Serif', Georgia, serif);
+    font-weight: 400;
+    letter-spacing: -0.02em;
+    color: var(--ink) !important;
+  }
+  .ea-legal-shell :global(h2) {
+    font-family: var(--font-serif, 'Instrument Serif', Georgia, serif);
+    font-weight: 400;
+    font-size: 1.45rem;
+    color: var(--ink) !important;
+  }
+  .ea-legal-shell :global(header) {
+    border-color: var(--hairline, var(--border)) !important;
+  }
+</style>

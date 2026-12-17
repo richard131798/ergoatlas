@@ -1,0 +1,1523 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { SITE } from '../../config/site';
+import {
+  HEIGHT_PROFILES,
+  CHAIRS,
+  DESKS,
+  MONITOR_OPTIONS,
+  EDITORIAL_LEAD,
+  PRIMARY_STANDARDS,
+  SPEC_VERIFIED_DATE,
+  SPEC_VERIFIED_ISO,
+  getEffectiveDeskRange,
+  getComparison,
+  computeBiomechanics,
+  rankItemsForBio,
+  cmToInches,
+  formatPrice,
+  type HeightProfile,
+} from '../../data/ergoData';
+
+export function getStaticPaths() {
+  return HEIGHT_PROFILES.map((profile, idx) => ({
+    params: { slug: profile.slug },
+    props: {
+      profile,
+      prevProfile: idx > 0 ? HEIGHT_PROFILES[idx - 1] : null,
+      nextProfile: idx < HEIGHT_PROFILES.length - 1 ? HEIGHT_PROFILES[idx + 1] : null,
+    },
+  }));
+}
+
+interface Props {
+  profile: HeightProfile;
+  prevProfile: HeightProfile | null;
+  nextProfile: HeightProfile | null;
+}
+
+const { profile, prevProfile, nextProfile } = Astro.props;
+
+const monitorInches = profile.heightCm >= 183 ? 32 : 27;
+const monitorOpt = MONITOR_OPTIONS.find((m) => m.inches === monitorInches) || MONITOR_OPTIONS[1];
+
+const bio = computeBiomechanics({
+  heightCm: profile.heightCm,
+  shoeCm: 2.5,
+  proportion: 'balanced',
+  monitorInches,
+  fixedDeskCm: 74,
+  desktopThicknessCm: 2.5,
+});
+const bioBarefoot = computeBiomechanics({
+  heightCm: profile.heightCm,
+  shoeCm: 0,
+  proportion: 'balanced',
+  monitorInches,
+  fixedDeskCm: 74,
+  desktopThicknessCm: 2.5,
+});
+const bioBoots = computeBiomechanics({
+  heightCm: profile.heightCm,
+  shoeCm: 3.5,
+  proportion: 'balanced',
+  monitorInches,
+  fixedDeskCm: 74,
+  desktopThicknessCm: 2.5,
+});
+
+const matchedChairs = rankItemsForBio('chair', bio, 4);
+const matchedDesks = rankItemsForBio('desk', bio, 4);
+
+const relevantCompareSlugs =
+  profile.heightCm <= 165
+    ? ['aeron-size-a-vs-size-b', 'secretlab-small-vs-regular', 'uplift-v2-vs-v2-commercial']
+    : profile.heightCm <= 180
+      ? ['aeron-vs-embody', 'aeron-vs-leap-v2', 'flexispot-e7-vs-e7-pro']
+      : ['aeron-size-b-vs-size-c', 'secretlab-regular-vs-xl', 'flexispot-e7-vs-uplift-v2', 'haworth-fern-vs-embody'];
+
+const relevantComparisons = relevantCompareSlugs
+  .map((s) => getComparison(s))
+  .filter((x): x is NonNullable<typeof x> => Boolean(x));
+
+const citedStandards = PRIMARY_STANDARDS.filter((s) =>
+  s.code.includes('BIFMA') || s.code.includes('ISO 9241-5') || s.code.includes('OSHA')
+);
+
+const aeronSlug = `herman-miller-aeron-${bio.recommendedAeronSize.toLowerCase()}`;
+const secretlabSlug = `secretlab-titan-evo-${bio.recommendedSecretlabSize.toLowerCase()}`;
+
+// Strict <= 60 char title (34-36 chars -> + ' | ErgoAtlas' = 46-48 chars)
+const pageTitle = `${profile.imperialLabel} (${profile.heightCm} cm) Desk & Chair Height`;
+const rawDesc = `Exact BIFMA geometry for ${profile.imperialLabel} (${profile.heightCm} cm): ${bio.poplitealHeightCm} cm seat, ${bio.sittingElbowCm} cm sitting desk, ${bio.standingElbowCm} cm standing desk & top fits.`;
+const pageDesc = rawDesc.length <= 155 ? rawDesc : rawDesc.slice(0, 152).replace(/\s+\S*$/, '') + '…';
+
+const deltaDirection =
+  bio.fixedDeskDeltaCm > 0
+    ? `+${bio.fixedDeskDeltaCm} cm TOO HIGH`
+    : bio.fixedDeskDeltaCm < 0
+      ? `${Math.abs(bio.fixedDeskDeltaCm)} cm TOO LOW`
+      : 'EXACT NEUTRAL';
+
+const faqEntries = [
+  {
+    q: `What is the ideal sitting and standing desk height for a ${profile.imperialLabel} (${profile.heightCm} cm) person?`,
+    a: `With standard +2.5 cm indoor footwear, BIFMA G1-2013 sets sitting desk height at ${bio.sittingElbowCm} cm (${cmToInches(bio.sittingElbowCm)}") and standing desk height at ${bio.standingElbowCm} cm (${cmToInches(bio.standingElbowCm)}"). Barefoot, drop both measurements by 2.5 cm (${bioBarefoot.sittingElbowCm} cm seated, ${bioBarefoot.standingElbowCm} cm standing).`,
+  },
+  {
+    q: `What Herman Miller Aeron size and Secretlab TITAN Evo size fit ${profile.imperialLabel} (${profile.heightCm} cm)?`,
+    a: `At ${profile.heightCm} cm (75 kg reference build), your mechanical match is Herman Miller Aeron Size ${bio.recommendedAeronSize} and Secretlab TITAN Evo ${bio.recommendedSecretlabSize} based on your ${bio.poplitealHeightCm} cm popliteal height and ${bio.buttockPoplitealCm} cm target seat depth.`,
+  },
+  {
+    q: `Is a standard 29-inch (74 cm) fixed desk ergonomic at ${profile.imperialLabel}?`,
+    a: `A 74 cm fixed desk sits ${deltaDirection.toLowerCase()} relative to your ${bio.sittingElbowCm} cm seated elbow line. ${profile.trapAlert}`,
+  },
+];
+
+const techArticleLd = {
+  '@context': 'https://schema.org',
+  '@type': 'TechArticle',
+  headline: `${pageTitle} | ErgoAtlas`,
+  description: pageDesc,
+  url: `${SITE.url}/height/${profile.slug}/`,
+  datePublished: '2026-01-15',
+  dateModified: SPEC_VERIFIED_ISO,
+  author: {
+    '@type': 'Organization',
+    name: EDITORIAL_LEAD.name,
+    jobTitle: EDITORIAL_LEAD.role,
+    url: EDITORIAL_LEAD.url,
+  },
+  publisher: {
+    '@type': 'Organization',
+    name: SITE.name,
+    url: SITE.url,
+    logo: `${SITE.url}/brand-icon-512.png`,
+  },
+  citation: citedStandards.map((s) => s.url),
+};
+
+const faqLd = {
+  '@context': 'https://schema.org',
+  '@type': 'FAQPage',
+  mainEntity: faqEntries.map((f) => ({
+    '@type': 'Question',
+    name: f.q,
+    acceptedAnswer: { '@type': 'Answer', text: f.a },
+  })),
+};
+
+const breadcrumbLd = {
+  '@context': 'https://schema.org',
+  '@type': 'BreadcrumbList',
+  itemListElement: [
+    { '@type': 'ListItem', position: 1, name: 'Home', item: `${SITE.url}/` },
+    { '@type': 'ListItem', position: 2, name: 'By Height', item: `${SITE.url}/height/` },
+    { '@type': 'ListItem', position: 3, name: `${profile.imperialLabel} (${profile.heightCm} cm)`, item: `${SITE.url}/height/${profile.slug}/` },
+  ],
+};
+
+const clientPayload = {
+  heightCm: profile.heightCm,
+  imperialLabel: profile.imperialLabel,
+  monitorInches,
+  viewMinCm: monitorOpt.viewMinCm,
+  chairs: CHAIRS.map((c) => ({
+    slug: c.slug,
+    name: c.name,
+    dealerSlug: c.dealerSlug,
+    priceUsd: c.priceUsd,
+    maxLoadKg: c.maxLoadKg,
+    seatHeightMinCm: c.seatHeightMinCm ?? 40,
+    seatHeightMaxCm: c.seatHeightMaxCm ?? 52,
+    seatDepthMinCm: c.seatDepthMinCm ?? 41,
+    seatDepthMaxCm: c.seatDepthMaxCm ?? 46,
+    armrestMinCm: c.armrestMinCm ?? 17,
+    armrestMaxCm: c.armrestMaxCm ?? 28,
+    fitHeightMinCm: c.fitHeightMinCm ?? 155,
+    fitHeightMaxCm: c.fitHeightMaxCm ?? 195,
+  })),
+  desks: DESKS.map((d) => ({
+    slug: d.slug,
+    name: d.name,
+    dealerSlug: d.dealerSlug,
+    priceUsd: d.priceUsd,
+    maxLoadKg: d.maxLoadKg,
+    deskHeightMinCm: d.deskHeightMinCm ?? 62,
+    deskHeightMaxCm: d.deskHeightMaxCm ?? 125,
+    deskSpecBasis: d.deskSpecBasis ?? 'with-25mm-top',
+    desktopDepthCm: d.desktopDepthCm ?? 75,
+  })),
+};
+---
+
+<BaseLayout
+  title={pageTitle}
+  description={pageDesc}
+  canonical={`${SITE.url}/height/${profile.slug}/`}
+  pageType="height-detail"
+  jsonLd={[techArticleLd, faqLd, breadcrumbLd]}
+>
+  <article class="ea-shell">
+    <nav aria-label="Breadcrumb" class="ea-crumb">
+      <a href="/">Studio</a>
+      <span>/</span>
+      <a href="/height/">By Height</a>
+      <span>/</span>
+      <span aria-current="page">{profile.imperialLabel} ({profile.heightCm} cm)</span>
+    </nav>
+
+    <section class="ea-section" data-track-sec="height_telemetry_hero">
+      <div class="ea-eyebrow-row">
+        <span class="ea-eyebrow">BIFMA G1-2013 &amp; ISO 9241-5 STATURE DOSSIER · {profile.heightCm} CM</span>
+        <span class="ea-verified-stamp">Spec Sheets Verified: {SPEC_VERIFIED_DATE}</span>
+      </div>
+      <h1 class="ea-h1">{profile.imperialLabel} ({profile.heightCm} cm) Desk &amp; Chair Height</h1>
+      <p class="ea-lead">{profile.uniqueIntro}</p>
+
+      <div class="ea-standards-inline" aria-label="Primary normative standards">
+        <span class="ea-std-label">Standards:</span>
+        {citedStandards.map((s) => (
+          <a href={s.url} target="_blank" rel="noopener noreferrer" class="ea-std-pill">
+            {s.code} ↗
+          </a>
+        ))}
+        <a href="/about/#editorial-board" class="ea-std-editor">
+          Verified by {EDITORIAL_LEAD.name}
+        </a>
+      </div>
+
+      <div class="ea-interactive-bar" data-track-sec="height_live_toggles">
+        <div class="ea-toggle-group" role="group" aria-label="Footwear heel offset">
+          <span class="ea-toggle-label">Footwear Offset</span>
+          <div class="ea-pill-row">
+            <button type="button" class="ea-seg-btn" data-shoe="0" aria-pressed="false">
+              Barefoot 0 cm
+            </button>
+            <button type="button" class="ea-seg-btn is-active" data-shoe="2.5" aria-pressed="true">
+              Sneakers +2.5 cm
+            </button>
+            <button type="button" class="ea-seg-btn" data-shoe="3.5" aria-pressed="false">
+              Boots +3.5 cm
+            </button>
+          </div>
+        </div>
+
+        <div class="ea-toggle-group" role="group" aria-label="Desktop thickness">
+          <span class="ea-toggle-label">Desktop Thickness</span>
+          <div class="ea-pill-row">
+            <button type="button" class="ea-seg-btn" data-top="0" aria-pressed="false">
+              Frame 0 mm
+            </button>
+            <button type="button" class="ea-seg-btn" data-top="1.9" aria-pressed="false">
+              19 mm
+            </button>
+            <button type="button" class="ea-seg-btn is-active" data-top="2.5" aria-pressed="true">
+              25 mm (1")
+            </button>
+            <button type="button" class="ea-seg-btn" data-top="3.8" aria-pressed="false">
+              38 mm
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="ea-telemetry-grid">
+        <div class="ea-tel-card">
+          <span class="ea-tel-k">Seat Pan Height</span>
+          <span class="ea-tel-v" data-bind="seat-cm">{bio.poplitealHeightCm} cm</span>
+          <span class="ea-tel-s" data-bind="seat-sub">{cmToInches(bio.poplitealHeightCm)}" · Depth {bio.buttockPoplitealCm} cm</span>
+        </div>
+        <div class="ea-tel-card">
+          <span class="ea-tel-k">Sitting Desk Height</span>
+          <span class="ea-tel-v" data-bind="sit-cm">{bio.sittingElbowCm} cm</span>
+          <span class="ea-tel-s" data-bind="sit-sub">{cmToInches(bio.sittingElbowCm)}" · Barefoot {bioBarefoot.sittingElbowCm} cm</span>
+        </div>
+        <div class="ea-tel-card">
+          <span class="ea-tel-k">Standing Desk Height</span>
+          <span class="ea-tel-v" data-bind="stand-cm">{bio.standingElbowCm} cm</span>
+          <span class="ea-tel-s" data-bind="stand-sub">{cmToInches(bio.standingElbowCm)}" · Barefoot {bioBarefoot.standingElbowCm} cm</span>
+        </div>
+        <div class="ea-tel-card">
+          <span class="ea-tel-k">Monitor Eye-Level</span>
+          <span class="ea-tel-v" data-bind="bezel-cm">{bio.monitorTopBezelSitCm} cm</span>
+          <span class="ea-tel-s" data-bind="bezel-sub">Top bezel seated · {bio.monitorTopBezelStandCm} cm standing</span>
+        </div>
+      </div>
+
+      <div class="ea-diag-strip">
+        <div class="ea-diag-item">
+          <span class="ea-diag-k">Fixed 74 cm Desk Shrug-Tax Delta</span>
+          <strong class="ea-diag-v" data-bind="fixed-delta">
+            {bio.fixedDeskDeltaCm > 0 ? `+${bio.fixedDeskDeltaCm}` : bio.fixedDeskDeltaCm} cm ({deltaDirection})
+          </strong>
+        </div>
+        <div class="ea-diag-item">
+          <span class="ea-diag-k">Footrest Height Needed (on 74 cm Fixed Desk)</span>
+          <strong class="ea-diag-v" data-bind="footrest-needed">
+            {bio.footrestHeightCm > 0
+              ? `${bio.footrestHeightCm} cm (${cmToInches(bio.footrestHeightCm)}") footrest recommended`
+              : '0 cm — None needed (≤ 2.5 cm delta)'}
+          </strong>
+        </div>
+      </div>
+
+      <div class="ea-cta-bar">
+        <a
+          href={`/?h=${profile.heightCm}&shoe=2.5#studio`}
+          class="ea-btn-primary"
+          data-bind="studio-link"
+        >
+          Open in 1:1 Studio ({profile.imperialLabel} · +2.5 cm) →
+        </a>
+        <a href="/benchmarks/" class="ea-btn-ghost">Compare All 18 Heights</a>
+      </div>
+    </section>
+
+    <section class="ea-section" data-track-sec="height_traps_sizing">
+      <div class="ea-dual-grid">
+        <div class="ea-alert-box ea-alert-trap">
+          <div class="ea-alert-head">
+            <span class="ea-eyebrow">FIXED 29" (74 CM) DESK TRAP ALERT</span>
+            <span class="ea-delta-chip" data-bind="trap-chip">{deltaDirection}</span>
+          </div>
+          <h2 class="ea-h2" data-bind="trap-heading">
+            Fixed Desk Delta: {bio.fixedDeskDeltaCm > 0 ? `+${bio.fixedDeskDeltaCm}` : bio.fixedDeskDeltaCm} cm
+          </h2>
+          <p>{profile.trapAlert}</p>
+          <p class="ea-sub-note" data-bind="trap-mitigation">
+            {bio.footrestHeightCm > 0
+              ? `Mitigation: Switch to a low-travel BIFMA standing desk (≤ ${Math.floor(bio.sittingElbowCm)} cm effective surface) or raise your chair seat to ${Math.round((74 - bio.sittingElbowRestCm) * 10) / 10} cm paired with a ${bio.footrestHeightCm} cm angled footrest.`
+              : `Your seated elbow line sits within 2.5 cm of a 74 cm desk, though a 3-stage standing frame still unlocks exact ${bio.standingElbowCm} cm standing ergonomics.`}
+          </p>
+        </div>
+
+        <div class="ea-alert-box">
+          <span class="ea-eyebrow">FLAGSHIP CHASSIS SIZING VERDICT</span>
+          <h2 class="ea-h2">Aeron &amp; Secretlab Cutoffs at {profile.imperialLabel}</h2>
+          <dl class="ea-size-verdicts">
+            <div>
+              <dt>Herman Miller Aeron Remastered</dt>
+              <dd>
+                <a href={`/gear/${aeronSlug}/`} class="ea-size-link">
+                  Size {bio.recommendedAeronSize} →
+                </a>
+                <span data-bind="aeron-sub">Target depth {bio.buttockPoplitealCm} cm · Popliteal {bio.poplitealHeightCm} cm</span>
+              </dd>
+            </div>
+            <div>
+              <dt>Secretlab TITAN Evo</dt>
+              <dd>
+                <a href={`/gear/${secretlabSlug}/`} class="ea-size-link">
+                  Size {bio.recommendedSecretlabSize} →
+                </a>
+                <span>Verify floor clearance if sitting barefoot ({bioBarefoot.poplitealHeightCm} cm popliteal)</span>
+              </dd>
+            </div>
+          </dl>
+        </div>
+      </div>
+    </section>
+
+    <section class="ea-section" data-track-sec="height_footwear_table">
+      <span class="ea-eyebrow">FOOTWEAR OFFSET TABLE</span>
+      <h2 class="ea-h2">Barefoot vs Sneakers vs Boots at {profile.imperialLabel}</h2>
+      <div class="ea-table-wrap">
+        <table class="ea-table">
+          <thead>
+            <tr>
+              <th>Footwear</th>
+              <th>Seat Height</th>
+              <th>Sitting Desk</th>
+              <th>Standing Desk</th>
+              <th>Top Bezel (Sit)</th>
+              <th>Footrest (74 cm Desk)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr data-shoe-row="0">
+              <td>Barefoot / Socks (0 cm)</td>
+              <td class="ea-mono-cell">{bioBarefoot.poplitealHeightCm} cm ({cmToInches(bioBarefoot.poplitealHeightCm)}")</td>
+              <td class="ea-mono-cell">{bioBarefoot.sittingElbowCm} cm ({cmToInches(bioBarefoot.sittingElbowCm)}")</td>
+              <td class="ea-mono-cell">{bioBarefoot.standingElbowCm} cm ({cmToInches(bioBarefoot.standingElbowCm)}")</td>
+              <td class="ea-mono-cell">{bioBarefoot.monitorTopBezelSitCm} cm</td>
+              <td class="ea-mono-cell">{bioBarefoot.footrestHeightCm > 0 ? `${bioBarefoot.footrestHeightCm} cm` : 'None'}</td>
+            </tr>
+            <tr data-shoe-row="2.5" class="is-active-row">
+              <td><strong>Sneakers / Indoor (+2.5 cm)</strong></td>
+              <td class="ea-mono-cell"><strong>{bio.poplitealHeightCm} cm ({cmToInches(bio.poplitealHeightCm)}")</strong></td>
+              <td class="ea-mono-cell"><strong>{bio.sittingElbowCm} cm ({cmToInches(bio.sittingElbowCm)}")</strong></td>
+              <td class="ea-mono-cell"><strong>{bio.standingElbowCm} cm ({cmToInches(bio.standingElbowCm)}")</strong></td>
+              <td class="ea-mono-cell"><strong>{bio.monitorTopBezelSitCm} cm</strong></td>
+              <td class="ea-mono-cell"><strong>{bio.footrestHeightCm > 0 ? `${bio.footrestHeightCm} cm` : 'None'}</strong></td>
+            </tr>
+            <tr data-shoe-row="3.5">
+              <td>Dress Shoes / Boots (+3.5 cm)</td>
+              <td class="ea-mono-cell">{bioBoots.poplitealHeightCm} cm ({cmToInches(bioBoots.poplitealHeightCm)}")</td>
+              <td class="ea-mono-cell">{bioBoots.sittingElbowCm} cm ({cmToInches(bioBoots.sittingElbowCm)}")</td>
+              <td class="ea-mono-cell">{bioBoots.standingElbowCm} cm ({cmToInches(bioBoots.standingElbowCm)}")</td>
+              <td class="ea-mono-cell">{bioBoots.monitorTopBezelSitCm} cm</td>
+              <td class="ea-mono-cell">{bioBoots.footrestHeightCm > 0 ? `${bioBoots.footrestHeightCm} cm` : 'None'}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="ea-section" data-track-sec="height_matched_chairs">
+      <p class="ea-ftc-bar">
+        <strong>FTC Affiliate Disclosure:</strong> Outbound retailer links via <code>/api/go</code> may earn a commission at zero extra cost to you. Fit scores (0–100) are calculated deterministically from published millimeter bounds—never influenced by commissions.
+      </p>
+      <div class="ea-section-head">
+        <div>
+          <span class="ea-eyebrow">TOP 4 MECHANICALLY MATCHED CHAIRS · {profile.imperialLabel}</span>
+          <h2 class="ea-h2">Best-Scoring Chairs for {profile.imperialLabel} ({profile.heightCm} cm)</h2>
+        </div>
+        <span class="ea-live-context" data-bind="chair-context">Scored for +2.5 cm sneakers · 75 kg reference</span>
+      </div>
+      <div class="ea-match-grid" data-bind="chairs-grid">
+        {matchedChairs.map(({ item, fit }) => (
+          <div class="ea-match-card">
+            <div class="ea-mc-top">
+              <span class={`ea-status ea-status-${fit.status}`}>{fit.score}/100 · {fit.status}</span>
+              <span class="ea-mono-price">{formatPrice(item, 'en')}</span>
+            </div>
+            <h3><a href={`/gear/${item.slug}/`}>{item.name}</a></h3>
+            <p class="ea-mc-spec">
+              Seat {item.seatHeightMinCm}–{item.seatHeightMaxCm} cm · Depth {item.seatDepthMinCm === item.seatDepthMaxCm ? `${item.seatDepthMinCm} cm fixed` : `${item.seatDepthMinCm}–${item.seatDepthMaxCm} cm`}
+            </p>
+            <ul class="ea-delta-list">
+              {fit.deltas.slice(0, 2).map((d) => (
+                <li>{d}</li>
+              ))}
+            </ul>
+            <div class="ea-mc-actions">
+              <a
+                href={`/api/go?p=${item.dealerSlug}&q=${item.slug}&pos=height_chair`}
+                target="_blank"
+                rel="sponsored nofollow noopener"
+                class="ea-btn-primary"
+              >
+                Check Price →
+              </a>
+              <a href={`/gear/${item.slug}/`} class="ea-btn-ghost">Spec Sheet</a>
+            </div>
+          </div>
+        ))}
+      </div>
+    </section>
+
+    <section class="ea-section" data-track-sec="height_matched_desks">
+      <div class="ea-section-head">
+        <div>
+          <span class="ea-eyebrow">TOP 4 MECHANICALLY MATCHED DESKS · {profile.imperialLabel}</span>
+          <h2 class="ea-h2">Best-Scoring Standing Desks for {profile.imperialLabel} ({profile.heightCm} cm)</h2>
+        </div>
+        <span class="ea-live-context" data-bind="desk-context">Effective surface range normalized for 25 mm desktop</span>
+      </div>
+      <div class="ea-match-grid" data-bind="desks-grid">
+        {matchedDesks.map(({ item, fit }) => {
+          const eff = getEffectiveDeskRange(item, 2.5);
+          const basisTag = item.deskSpecBasis === 'frame-only' ? 'frame-only spec + 25 mm top' : '25 mm top included';
+          return (
+            <div class="ea-match-card">
+              <div class="ea-mc-top">
+                <span class={`ea-status ea-status-${fit.status}`}>{fit.score}/100 · {fit.status}</span>
+                <span class="ea-mono-price">{formatPrice(item, 'en')}</span>
+              </div>
+              <h3><a href={`/gear/${item.slug}/`}>{item.name}</a></h3>
+              <p class="ea-mc-spec">
+                Effective {eff.minCm}–{eff.maxCm} cm ({basisTag}) · {item.maxLoadKg} kg · {item.desktopDepthCm} cm deep
+              </p>
+              <ul class="ea-delta-list">
+                {fit.deltas.slice(0, 2).map((d) => (
+                  <li>{d}</li>
+                ))}
+              </ul>
+              <div class="ea-mc-actions">
+                <a
+                  href={`/api/go?p=${item.dealerSlug}&q=${item.slug}&pos=height_desk`}
+                  target="_blank"
+                  rel="sponsored nofollow noopener"
+                  class="ea-btn-primary"
+                >
+                  Check Price →
+                </a>
+                <a href={`/gear/${item.slug}/`} class="ea-btn-ghost">Spec Sheet</a>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </section>
+
+    <section class="ea-section" data-track-sec="height_relevant_comparisons">
+      <div class="ea-section-head">
+        <div>
+          <span class="ea-eyebrow">CONTEXTUAL HEAD-TO-HEAD VERDICTS</span>
+          <h2 class="ea-h2">Relevant Head-to-Head Comparisons for {profile.imperialLabel}</h2>
+        </div>
+        <a href="/compare/" class="ea-inline-link">All 18 matchups →</a>
+      </div>
+      <div class="ea-compare-grid">
+        {relevantComparisons.map((c) => (
+          <a href={`/compare/${c.slug}/`} class="ea-compare-card">
+            <span class="ea-eyebrow">CALIBRATED @ {c.testHeightCm} CM</span>
+            <h3>{c.title}</h3>
+            <p>{c.verdictHeadline}</p>
+            <span class="ea-compare-cta">Read spec verdict →</span>
+          </a>
+        ))}
+      </div>
+    </section>
+
+    <section class="ea-section" data-track-sec="height_faq">
+      <span class="ea-eyebrow">STATURE FAQ</span>
+      <h2 class="ea-h2">Common {profile.imperialLabel} Ergonomic Questions</h2>
+      <div class="ea-faq-list">
+        {faqEntries.map((f) => (
+          <div class="ea-faq-item">
+            <h3>{f.q}</h3>
+            <p>{f.a}</p>
+          </div>
+        ))}
+      </div>
+    </section>
+
+    <nav aria-label="Adjacent height guides" class="ea-pager" data-track-sec="height_pager">
+      {prevProfile ? (
+        <a href={`/height/${prevProfile.slug}/`} class="ea-pager-link">
+          ← {prevProfile.imperialLabel} ({prevProfile.heightCm} cm) Guide
+        </a>
+      ) : (
+        <a href="/height/" class="ea-pager-link">← All 18 Height Profiles</a>
+      )}
+      {nextProfile ? (
+        <a href={`/height/${nextProfile.slug}/`} class="ea-pager-link">
+          {nextProfile.imperialLabel} ({nextProfile.heightCm} cm) Guide →
+        </a>
+      ) : (
+        <a href="/height/" class="ea-pager-link">All 18 Height Profiles →</a>
+      )}
+    </nav>
+  </article>
+
+  <script type="application/json" id="ea-height-payload" set:html={JSON.stringify(clientPayload)} />
+  <script is:inline>
+    (function () {
+      var payloadEl = document.getElementById('ea-height-payload');
+      if (!payloadEl) return;
+      var data;
+      try {
+        data = JSON.parse(payloadEl.textContent || '{}');
+      } catch (_e) {
+        return;
+      }
+      if (!data || !data.heightCm) return;
+
+      var state = { shoeCm: 2.5, topCm: 2.5 };
+
+      function round1(n) {
+        return Math.round(n * 10) / 10;
+      }
+      function cmToIn(cm) {
+        return round1(cm / 2.54);
+      }
+      function fmtUsd(n) {
+        return '$' + Number(n).toLocaleString('en-US');
+      }
+
+      function getEffectiveRange(desk, topCm) {
+        if (desk.deskSpecBasis === 'frame-only') {
+          return {
+            minCm: round1(desk.deskHeightMinCm + topCm),
+            maxCm: round1(desk.deskHeightMaxCm + topCm),
+          };
+        }
+        var delta = topCm - 2.5;
+        return {
+          minCm: round1(desk.deskHeightMinCm + delta),
+          maxCm: round1(desk.deskHeightMaxCm + delta),
+        };
+      }
+
+      function calcBio(shoeCm, topCm) {
+        var h = data.heightCm;
+        var popliteal = round1(h * 0.246 + shoeCm);
+        var seatDepth = round1(h * 0.285 - 6.0);
+        var elbowRest = round1(h * 0.135);
+        var sitDesk = round1(popliteal + elbowRest);
+        var standDesk = round1(h * 0.625 + shoeCm);
+        var sitEye = round1(popliteal + h * 0.455);
+        var standEye = round1(h * 0.936 + shoeCm);
+        var bezelSit = round1(sitEye - 2.0);
+        var bezelStand = round1(standEye - 2.0);
+        var fixedDelta = round1(74 - sitDesk);
+        var footrest = fixedDelta > 2.5 ? round1(fixedDelta) : 0;
+        return {
+          heightCm: h,
+          weightKg: 75,
+          shoeCm: shoeCm,
+          topCm: topCm,
+          poplitealHeightCm: popliteal,
+          buttockPoplitealCm: seatDepth,
+          sittingElbowRestCm: elbowRest,
+          sittingElbowCm: sitDesk,
+          standingElbowCm: standDesk,
+          monitorTopBezelSitCm: bezelSit,
+          monitorTopBezelStandCm: bezelStand,
+          fixedDeskDeltaCm: fixedDelta,
+          footrestHeightCm: footrest,
+        };
+      }
+
+      function scoreChair(c, bio) {
+        var penalty = 0;
+        var deltas = [];
+        if (bio.poplitealHeightCm < c.seatHeightMinCm) {
+          var d1 = round1(c.seatHeightMinCm - bio.poplitealHeightCm);
+          penalty += Math.min(45, Math.round(d1 * 12));
+          deltas.push('Seat min (' + c.seatHeightMinCm + ' cm) sits ' + d1 + ' cm above your ' + bio.poplitealHeightCm + ' cm popliteal height — footrest needed');
+        } else if (bio.poplitealHeightCm > c.seatHeightMaxCm) {
+          var d2 = round1(bio.poplitealHeightCm - c.seatHeightMaxCm);
+          penalty += Math.min(45, Math.round(d2 * 12));
+          deltas.push('Seat max (' + c.seatHeightMaxCm + ' cm) stops ' + d2 + ' cm below your ' + bio.poplitealHeightCm + ' cm popliteal target');
+        } else {
+          deltas.push('Seat height (' + bio.poplitealHeightCm + ' cm) sits inside ' + c.seatHeightMinCm + '–' + c.seatHeightMaxCm + ' cm cylinder travel');
+        }
+
+        if (bio.buttockPoplitealCm < c.seatDepthMinCm - 1.5) {
+          var d3 = round1(c.seatDepthMinCm - bio.buttockPoplitealCm);
+          penalty += Math.min(38, Math.round(d3 * 8));
+          deltas.push('Seat depth min (' + c.seatDepthMinCm + ' cm) exceeds your ' + bio.buttockPoplitealCm + ' cm target by ' + d3 + ' cm — behind-knee pressure risk');
+        } else if (bio.buttockPoplitealCm > c.seatDepthMaxCm + 2.0) {
+          var d4 = round1(bio.buttockPoplitealCm - c.seatDepthMaxCm);
+          penalty += Math.min(30, Math.round(d4 * 6));
+          deltas.push('Seat depth max (' + c.seatDepthMaxCm + ' cm) runs ' + d4 + ' cm short of your ' + bio.buttockPoplitealCm + ' cm thigh support target');
+        } else {
+          var depthDesc = c.seatDepthMinCm === c.seatDepthMaxCm ? c.seatDepthMinCm + ' cm fixed pan' : c.seatDepthMinCm + '–' + c.seatDepthMaxCm + ' cm slide';
+          deltas.push('Seat depth target (' + bio.buttockPoplitealCm + ' cm) clears ' + depthDesc + ' cleanly');
+        }
+
+        if (bio.sittingElbowRestCm < c.armrestMinCm) {
+          penalty += Math.min(18, Math.round(round1(c.armrestMinCm - bio.sittingElbowRestCm) * 6));
+        } else if (bio.sittingElbowRestCm > c.armrestMaxCm) {
+          penalty += Math.min(18, Math.round(round1(bio.sittingElbowRestCm - c.armrestMaxCm) * 6));
+        }
+
+        if (bio.heightCm < c.fitHeightMinCm) {
+          penalty += Math.min(25, Math.round(c.fitHeightMinCm - bio.heightCm) * 2);
+        } else if (bio.heightCm > c.fitHeightMaxCm) {
+          penalty += Math.min(25, Math.round(bio.heightCm - c.fitHeightMaxCm) * 2);
+        }
+
+        var score = Math.max(5, Math.min(100, 100 - penalty));
+        var status = score >= 82 ? 'exact' : score >= 58 ? 'marginal' : 'mismatch';
+        return { score: score, status: status, deltas: deltas };
+      }
+
+      function scoreDesk(d, bio) {
+        var penalty = 0;
+        var deltas = [];
+        var eff = getEffectiveRange(d, bio.topCm);
+        var topMm = Math.round(bio.topCm * 10);
+        var basisNote = bio.topCm === 0 ? 'frame-only' : 'with ' + topMm + ' mm top';
+
+        if (bio.sittingElbowCm < eff.minCm) {
+          var d1 = round1(eff.minCm - bio.sittingElbowCm);
+          penalty += Math.min(50, Math.round(d1 * 9));
+          deltas.push('Effective desk min (' + eff.minCm + ' cm ' + basisNote + ') sits ' + d1 + ' cm above your ' + bio.sittingElbowCm + ' cm seated elbow height');
+        } else {
+          deltas.push('Seated target (' + bio.sittingElbowCm + ' cm) clears ' + eff.minCm + ' cm effective surface minimum (' + basisNote + ')');
+        }
+
+        if (bio.standingElbowCm > eff.maxCm) {
+          var d2 = round1(bio.standingElbowCm - eff.maxCm);
+          penalty += Math.min(50, Math.round(d2 * 9));
+          deltas.push('Effective desk max (' + eff.maxCm + ' cm ' + basisNote + ') stops ' + d2 + ' cm below your ' + bio.standingElbowCm + ' cm standing elbow height');
+        } else {
+          deltas.push('Standing target (' + bio.standingElbowCm + ' cm) stays inside ' + eff.maxCm + ' cm effective surface ceiling');
+        }
+
+        if (d.desktopDepthCm < data.viewMinCm) {
+          penalty += Math.min(16, Math.round(round1(data.viewMinCm - d.desktopDepthCm) * 2));
+        }
+
+        var score = Math.max(5, Math.min(100, 100 - penalty));
+        var status = score >= 82 ? 'exact' : score >= 58 ? 'marginal' : 'mismatch';
+        return { score: score, status: status, deltas: deltas, eff: eff };
+      }
+
+      function buildCard(item, fit, kind, topCm) {
+        var card = document.createElement('div');
+        card.className = 'ea-match-card';
+
+        var topRow = document.createElement('div');
+        topRow.className = 'ea-mc-top';
+        var st = document.createElement('span');
+        st.className = 'ea-status ea-status-' + fit.status;
+        st.textContent = fit.score + '/100 · ' + fit.status;
+        var price = document.createElement('span');
+        price.className = 'ea-mono-price';
+        price.textContent = fmtUsd(item.priceUsd);
+        topRow.appendChild(st);
+        topRow.appendChild(price);
+        card.appendChild(topRow);
+
+        var gearUrl = '/gear/' + item.slug + '/';
+        var h3 = document.createElement('h3');
+        var h3Link = document.createElement('a');
+        h3Link.setAttribute('href', gearUrl);
+        h3Link.textContent = item.name;
+        h3.appendChild(h3Link);
+        card.appendChild(h3);
+
+        var spec = document.createElement('p');
+        spec.className = 'ea-mc-spec';
+        if (kind === 'chair') {
+          var depthText = item.seatDepthMinCm === item.seatDepthMaxCm
+            ? item.seatDepthMinCm + ' cm fixed'
+            : item.seatDepthMinCm + '–' + item.seatDepthMaxCm + ' cm';
+          spec.textContent = 'Seat ' + item.seatHeightMinCm + '–' + item.seatHeightMaxCm + ' cm · Depth ' + depthText;
+        } else {
+          var topMm = Math.round(topCm * 10);
+          var basisText = topCm === 0
+            ? 'frame-only'
+            : item.deskSpecBasis === 'frame-only'
+              ? 'frame-only spec + ' + topMm + ' mm top'
+              : topMm + ' mm top adjusted';
+          spec.textContent = 'Effective ' + fit.eff.minCm + '–' + fit.eff.maxCm + ' cm (' + basisText + ') · ' + item.maxLoadKg + ' kg · ' + item.desktopDepthCm + ' cm deep';
+        }
+        card.appendChild(spec);
+
+        var ul = document.createElement('ul');
+        ul.className = 'ea-delta-list';
+        for (var i = 0; i < Math.min(2, fit.deltas.length); i++) {
+          var li = document.createElement('li');
+          li.textContent = fit.deltas[i];
+          ul.appendChild(li);
+        }
+        card.appendChild(ul);
+
+        var actions = document.createElement('div');
+        actions.className = 'ea-mc-actions';
+        var goLink = document.createElement('a');
+        goLink.setAttribute('href', '/api/go?p=' + encodeURIComponent(item.dealerSlug) + '&q=' + encodeURIComponent(item.slug) + '&pos=height_' + kind);
+        goLink.setAttribute('target', '_blank');
+        goLink.setAttribute('rel', 'sponsored nofollow noopener');
+        goLink.className = 'ea-btn-primary';
+        goLink.textContent = 'Check Price →';
+
+        var specLink = document.createElement('a');
+        specLink.setAttribute('href', gearUrl);
+        specLink.className = 'ea-btn-ghost';
+        specLink.textContent = 'Spec Sheet';
+
+        actions.appendChild(goLink);
+        actions.appendChild(specLink);
+        card.appendChild(actions);
+        return card;
+      }
+
+      function setText(bind, val) {
+        var el = document.querySelector('[data-bind="' + bind + '"]');
+        if (el) el.textContent = val;
+      }
+
+      function render() {
+        var bio = calcBio(state.shoeCm, state.topCm);
+        var bareBio = calcBio(0, state.topCm);
+        var shoeLabel = state.shoeCm === 0 ? 'Barefoot 0 cm' : state.shoeCm === 3.5 ? 'Boots +3.5 cm' : 'Sneakers +2.5 cm';
+        var topMm = Math.round(state.topCm * 10);
+
+        setText('seat-cm', bio.poplitealHeightCm + ' cm');
+        setText('seat-sub', cmToIn(bio.poplitealHeightCm) + '" · Depth ' + bio.buttockPoplitealCm + ' cm');
+        setText('sit-cm', bio.sittingElbowCm + ' cm');
+        setText('sit-sub', cmToIn(bio.sittingElbowCm) + '" · Barefoot ' + bareBio.sittingElbowCm + ' cm');
+        setText('stand-cm', bio.standingElbowCm + ' cm');
+        setText('stand-sub', cmToIn(bio.standingElbowCm) + '" · Barefoot ' + bareBio.standingElbowCm + ' cm');
+        setText('bezel-cm', bio.monitorTopBezelSitCm + ' cm');
+        setText('bezel-sub', 'Top bezel seated · ' + bio.monitorTopBezelStandCm + ' cm standing');
+
+        var dir = bio.fixedDeskDeltaCm > 0
+          ? '+' + bio.fixedDeskDeltaCm + ' cm TOO HIGH'
+          : bio.fixedDeskDeltaCm < 0
+            ? Math.abs(bio.fixedDeskDeltaCm) + ' cm TOO LOW'
+            : 'EXACT NEUTRAL';
+        var signedDelta = bio.fixedDeskDeltaCm > 0 ? '+' + bio.fixedDeskDeltaCm : String(bio.fixedDeskDeltaCm);
+
+        setText('fixed-delta', signedDelta + ' cm (' + dir + ')');
+        setText(
+          'footrest-needed',
+          bio.footrestHeightCm > 0
+            ? bio.footrestHeightCm + ' cm (' + cmToIn(bio.footrestHeightCm) + '") footrest recommended'
+            : '0 cm — None needed (≤ 2.5 cm delta)'
+        );
+        setText('trap-chip', dir);
+        setText('trap-heading', 'Fixed Desk Delta: ' + signedDelta + ' cm');
+        setText(
+          'trap-mitigation',
+          bio.footrestHeightCm > 0
+            ? 'Mitigation: Switch to a low-travel BIFMA standing desk (≤ ' + Math.floor(bio.sittingElbowCm) + ' cm effective surface) or raise your chair seat to ' + round1(74 - bio.sittingElbowRestCm) + ' cm paired with a ' + bio.footrestHeightCm + ' cm angled footrest.'
+            : 'Your seated elbow line sits within 2.5 cm of a 74 cm desk, though a 3-stage standing frame still unlocks exact ' + bio.standingElbowCm + ' cm standing ergonomics.'
+        );
+        setText('aeron-sub', 'Target depth ' + bio.buttockPoplitealCm + ' cm · Popliteal ' + bio.poplitealHeightCm + ' cm');
+
+        var studioLink = document.querySelector('[data-bind="studio-link"]');
+        if (studioLink) {
+          studioLink.setAttribute('href', '/?h=' + data.heightCm + '&shoe=' + state.shoeCm + '#studio');
+          studioLink.textContent = 'Open in 1:1 Studio (' + data.imperialLabel + ' · ' + shoeLabel + ') →';
+        }
+
+        setText('chair-context', 'Scored for ' + shoeLabel + ' · 75 kg reference');
+        setText(
+          'desk-context',
+          state.topCm === 0
+            ? 'Showing raw frame-only elevation (0 mm desktop)'
+            : 'Effective surface range normalized for ' + topMm + ' mm desktop'
+        );
+
+        var rankedChairs = data.chairs
+          .map(function (c) { return { item: c, fit: scoreChair(c, bio) }; })
+          .sort(function (a, b) { return b.fit.score - a.fit.score || a.item.priceUsd - b.item.priceUsd; })
+          .slice(0, 4);
+
+        var chairsGrid = document.querySelector('[data-bind="chairs-grid"]');
+        if (chairsGrid) {
+          chairsGrid.textContent = '';
+          for (var i = 0; i < rankedChairs.length; i++) {
+            chairsGrid.appendChild(buildCard(rankedChairs[i].item, rankedChairs[i].fit, 'chair', state.topCm));
+          }
+        }
+
+        var rankedDesks = data.desks
+          .map(function (d) { return { item: d, fit: scoreDesk(d, bio) }; })
+          .sort(function (a, b) { return b.fit.score - a.fit.score || a.item.priceUsd - b.item.priceUsd; })
+          .slice(0, 4);
+
+        var desksGrid = document.querySelector('[data-bind="desks-grid"]');
+        if (desksGrid) {
+          desksGrid.textContent = '';
+          for (var j = 0; j < rankedDesks.length; j++) {
+            desksGrid.appendChild(buildCard(rankedDesks[j].item, rankedDesks[j].fit, 'desk', state.topCm));
+          }
+        }
+
+        var rows = document.querySelectorAll('[data-shoe-row]');
+        for (var r = 0; r < rows.length; r++) {
+          var rowVal = parseFloat(rows[r].getAttribute('data-shoe-row') || '2.5');
+          rows[r].classList.toggle('is-active-row', rowVal === state.shoeCm);
+        }
+      }
+
+      var shoeBtns = document.querySelectorAll('[data-shoe]');
+      for (var s = 0; s < shoeBtns.length; s++) {
+        shoeBtns[s].addEventListener('click', function (ev) {
+          var btn = ev.currentTarget;
+          var val = parseFloat(btn.getAttribute('data-shoe') || '2.5');
+          state.shoeCm = isNaN(val) ? 2.5 : val;
+          for (var k = 0; k < shoeBtns.length; k++) {
+            var active = parseFloat(shoeBtns[k].getAttribute('data-shoe') || '2.5') === state.shoeCm;
+            shoeBtns[k].classList.toggle('is-active', active);
+            shoeBtns[k].setAttribute('aria-pressed', active ? 'true' : 'false');
+          }
+          render();
+        });
+      }
+
+      var topBtns = document.querySelectorAll('[data-top]');
+      for (var t = 0; t < topBtns.length; t++) {
+        topBtns[t].addEventListener('click', function (ev) {
+          var btn = ev.currentTarget;
+          var val = parseFloat(btn.getAttribute('data-top') || '2.5');
+          state.topCm = isNaN(val) ? 2.5 : val;
+          for (var k = 0; k < topBtns.length; k++) {
+            var active = parseFloat(topBtns[k].getAttribute('data-top') || '2.5') === state.topCm;
+            topBtns[k].classList.toggle('is-active', active);
+            topBtns[k].setAttribute('aria-pressed', active ? 'true' : 'false');
+          }
+          render();
+        });
+      }
+    })();
+  </script>
+</BaseLayout>
+
+<style>
+  .ea-shell {
+    max-width: 72rem;
+    margin: 0 auto;
+    padding: 2rem 1.25rem 4.5rem;
+    color: var(--ink);
+    font-family: var(--font-sans);
+  }
+  .ea-crumb {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    color: var(--ink-3, var(--muted));
+    margin-bottom: 1.5rem;
+  }
+  .ea-crumb a {
+    color: var(--ink-2, var(--muted));
+    text-decoration: none;
+  }
+  .ea-crumb a:hover {
+    color: var(--accent);
+  }
+  .ea-section {
+    padding-bottom: 2.5rem;
+    margin-bottom: 2.5rem;
+    border-bottom: 1px solid var(--hairline, var(--border));
+  }
+  .ea-eyebrow-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 1rem;
+    margin-bottom: 0.45rem;
+  }
+  .ea-eyebrow-row .ea-eyebrow {
+    margin-bottom: 0;
+  }
+  .ea-verified-stamp {
+    font-family: var(--font-mono);
+    font-size: 0.66rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    padding: 0.2rem 0.55rem;
+    border: 1px solid var(--hairline, var(--border));
+    background: var(--bg-stage, var(--surface));
+    color: var(--ink-2, var(--muted));
+  }
+  .ea-eyebrow {
+    display: block;
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    letter-spacing: 0.13em;
+    text-transform: uppercase;
+    color: var(--ink-3, var(--muted));
+    margin-bottom: 0.45rem;
+  }
+  .ea-h1 {
+    font-family: var(--font-serif, 'Instrument Serif', Georgia, serif);
+    font-size: clamp(2rem, 4.2vw, 3.25rem);
+    line-height: 1.08;
+    font-weight: 400;
+    letter-spacing: -0.02em;
+    margin: 0 0 0.9rem;
+  }
+  .ea-h2 {
+    font-family: var(--font-serif, 'Instrument Serif', Georgia, serif);
+    font-size: clamp(1.45rem, 2.4vw, 2rem);
+    font-weight: 400;
+    margin: 0 0 1rem;
+  }
+  .ea-lead {
+    max-width: 52rem;
+    font-size: 0.98rem;
+    line-height: 1.68;
+    color: var(--ink-2, var(--muted));
+    margin: 0 0 1.1rem;
+  }
+  .ea-standards-inline {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.45rem 0.6rem;
+    margin-bottom: 1.35rem;
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+  }
+  .ea-std-label {
+    color: var(--ink-3, var(--muted));
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+  }
+  .ea-std-pill {
+    padding: 0.2rem 0.5rem;
+    border: 1px solid var(--hairline, var(--border));
+    background: var(--bg-stage, var(--surface));
+    color: var(--ink);
+    text-decoration: none;
+  }
+  .ea-std-pill:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+  .ea-std-editor {
+    color: var(--ink-2, var(--muted));
+    text-decoration: underline;
+    text-underline-offset: 2px;
+    margin-left: 0.25rem;
+  }
+  .ea-interactive-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem 1.75rem;
+    padding: 1rem 1.1rem;
+    border: 1px solid var(--hairline, var(--border));
+    background: var(--bg-stage, var(--surface));
+    margin-bottom: 1.1rem;
+  }
+  .ea-toggle-group {
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+  }
+  .ea-toggle-label {
+    font-family: var(--font-mono);
+    font-size: 0.65rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--ink-3, var(--muted));
+  }
+  .ea-pill-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+  }
+  .ea-seg-btn {
+    appearance: none;
+    cursor: pointer;
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    padding: 0.42rem 0.72rem;
+    border: 1px solid var(--hairline, var(--border));
+    background: transparent;
+    color: var(--ink-2, var(--muted));
+    transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
+  }
+  .ea-seg-btn:hover {
+    border-color: var(--accent);
+    color: var(--ink);
+  }
+  .ea-seg-btn.is-active {
+    background: var(--accent-btn, #A84422);
+    border-color: var(--accent-btn, #A84422);
+    color: var(--accent-btn-ink, #ffffff);
+    font-weight: 600;
+  }
+  :global(html[data-theme='noir']) .ea-seg-btn.is-active,
+  :global(html[data-theme='dark']) .ea-seg-btn.is-active {
+    background: #D96B43;
+    border-color: #D96B43;
+    color: #0E0E0D;
+  }
+  .ea-telemetry-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.85rem;
+    margin-bottom: 0.85rem;
+  }
+  @media (min-width: 768px) {
+    .ea-telemetry-grid {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+  }
+  .ea-tel-card {
+    background: var(--bg-stage, var(--surface));
+    border: 1px solid var(--hairline, var(--border));
+    padding: 1rem 1.05rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+  }
+  .ea-tel-k {
+    font-family: var(--font-mono);
+    font-size: 0.66rem;
+    text-transform: uppercase;
+    letter-spacing: 0.09em;
+    color: var(--ink-3, var(--muted));
+  }
+  .ea-tel-v {
+    font-family: var(--font-mono);
+    font-size: 1.45rem;
+    font-weight: 600;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+  }
+  .ea-tel-s {
+    font-size: 0.76rem;
+    color: var(--ink-2, var(--muted));
+  }
+  .ea-diag-strip {
+    display: grid;
+    grid-template-columns: repeat(1, minmax(0, 1fr));
+    gap: 0.75rem;
+    margin-bottom: 1.35rem;
+  }
+  @media (min-width: 768px) {
+    .ea-diag-strip {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  .ea-diag-item {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+    padding: 0.75rem 1rem;
+    background: var(--bg-stage, var(--surface));
+    border: 1px solid var(--hairline, var(--border));
+    border-left: 3px solid var(--accent);
+  }
+  .ea-diag-k {
+    font-family: var(--font-mono);
+    font-size: 0.65rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--ink-3, var(--muted));
+  }
+  .ea-diag-v {
+    font-family: var(--font-mono);
+    font-size: 0.86rem;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+  }
+  .ea-cta-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+  }
+  .ea-btn-primary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0.7rem 1.2rem;
+    background: var(--accent-btn, #A84422);
+    color: var(--accent-btn-ink, #ffffff);
+    font-size: 0.84rem;
+    font-weight: 600;
+    text-decoration: none;
+  }
+  :global(html[data-theme='noir']) .ea-btn-primary,
+  :global(html[data-theme='dark']) .ea-btn-primary {
+    background: #D96B43;
+    color: #0E0E0D;
+  }
+  .ea-btn-primary:hover {
+    filter: brightness(0.92);
+  }
+  .ea-btn-ghost {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0.7rem 1rem;
+    background: var(--bg-stage, var(--surface));
+    border: 1px solid var(--hairline, var(--border));
+    color: var(--ink);
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    text-decoration: none;
+  }
+  .ea-btn-ghost:hover {
+    border-color: var(--accent);
+  }
+  .ea-dual-grid {
+    display: grid;
+    grid-template-columns: repeat(1, minmax(0, 1fr));
+    gap: 1rem;
+  }
+  @media (min-width: 768px) {
+    .ea-dual-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  .ea-alert-box {
+    background: var(--bg-stage, var(--surface));
+    border: 1px solid var(--hairline, var(--border));
+    padding: 1.3rem;
+  }
+  .ea-alert-trap {
+    border-left: 3px solid var(--accent);
+  }
+  .ea-alert-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+  .ea-delta-chip {
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    font-weight: 600;
+    padding: 0.2rem 0.5rem;
+    background: color-mix(in srgb, var(--accent) 16%, transparent);
+    color: var(--accent);
+  }
+  .ea-alert-box p {
+    font-size: 0.9rem;
+    line-height: 1.6;
+    color: var(--ink-2, var(--muted));
+    margin: 0 0 0.75rem;
+  }
+  .ea-sub-note {
+    padding-top: 0.7rem;
+    border-top: 1px solid var(--hairline, var(--border));
+    font-size: 0.83rem !important;
+    margin-bottom: 0 !important;
+  }
+  .ea-size-verdicts {
+    display: grid;
+    gap: 0.9rem;
+    margin: 0;
+  }
+  .ea-size-verdicts dt {
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--ink-3, var(--muted));
+  }
+  .ea-size-verdicts dd {
+    margin: 0.2rem 0 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+  }
+  .ea-size-link {
+    font-family: var(--font-serif, 'Instrument Serif', Georgia, serif);
+    font-size: 1.4rem;
+    color: var(--accent);
+    text-decoration: none;
+  }
+  .ea-size-link:hover {
+    text-decoration: underline;
+  }
+  .ea-size-verdicts dd span {
+    font-size: 0.82rem;
+    color: var(--ink-2, var(--muted));
+  }
+  .ea-table-wrap {
+    overflow-x: auto;
+    border: 1px solid var(--hairline, var(--border));
+    background: var(--bg-stage, var(--surface));
+  }
+  .ea-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.83rem;
+    text-align: left;
+  }
+  .ea-table th {
+    font-family: var(--font-mono);
+    font-size: 0.67rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--ink-3, var(--muted));
+    padding: 0.75rem 0.9rem;
+    border-bottom: 1px solid var(--hairline, var(--border));
+    white-space: nowrap;
+  }
+  .ea-table td {
+    padding: 0.75rem 0.9rem;
+    border-bottom: 1px solid var(--hairline, var(--border));
+    color: var(--ink-2, var(--muted));
+  }
+  .ea-table tr:last-child td {
+    border-bottom: none;
+  }
+  .ea-table tr.is-active-row td {
+    background: color-mix(in srgb, var(--accent) 8%, transparent);
+    color: var(--ink);
+  }
+  .ea-mono-cell {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    color: var(--ink) !important;
+    white-space: nowrap;
+  }
+  .ea-ftc-bar {
+    font-size: 0.78rem;
+    line-height: 1.5;
+    color: var(--ink-2, var(--muted));
+    padding: 0.65rem 0.9rem;
+    margin: 0 0 1.25rem;
+    border: 1px solid var(--hairline, var(--border));
+    border-left: 3px solid var(--accent);
+    background: var(--bg-stage, var(--surface));
+  }
+  .ea-ftc-bar strong {
+    color: var(--ink);
+  }
+  .ea-section-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 0.5rem 1rem;
+    margin-bottom: 0.35rem;
+  }
+  .ea-live-context {
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    color: var(--ink-3, var(--muted));
+    margin-bottom: 1rem;
+  }
+  .ea-inline-link {
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    color: var(--accent);
+    text-decoration: none;
+    margin-bottom: 1rem;
+  }
+  .ea-inline-link:hover {
+    text-decoration: underline;
+  }
+  .ea-match-grid {
+    display: grid;
+    grid-template-columns: repeat(1, minmax(0, 1fr));
+    gap: 1rem;
+  }
+  @media (min-width: 768px) {
+    .ea-match-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  .ea-match-grid :global(.ea-match-card) {
+    background: var(--bg-stage, var(--surface));
+    border: 1px solid var(--hairline, var(--border));
+    padding: 1.2rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+  }
+  .ea-match-grid :global(.ea-mc-top) {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .ea-match-grid :global(.ea-status) {
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    font-weight: 600;
+    padding: 0.18rem 0.5rem;
+    text-transform: uppercase;
+  }
+  .ea-match-grid :global(.ea-status-exact) {
+    color: #15803d;
+    background: color-mix(in srgb, #16a34a 14%, transparent);
+  }
+  .ea-match-grid :global(.ea-status-marginal) {
+    color: #b45309;
+    background: color-mix(in srgb, #d97706 14%, transparent);
+  }
+  .ea-match-grid :global(.ea-status-mismatch) {
+    color: #b91c1c;
+    background: color-mix(in srgb, #dc2626 14%, transparent);
+  }
+  :global(html[data-theme='noir']) .ea-match-grid :global(.ea-status-exact),
+  :global(html[data-theme='dark']) .ea-match-grid :global(.ea-status-exact) {
+    color: #4ade80;
+  }
+  :global(html[data-theme='noir']) .ea-match-grid :global(.ea-status-marginal),
+  :global(html[data-theme='dark']) .ea-match-grid :global(.ea-status-marginal) {
+    color: #fbbf24;
+  }
+  :global(html[data-theme='noir']) .ea-match-grid :global(.ea-status-mismatch),
+  :global(html[data-theme='dark']) .ea-match-grid :global(.ea-status-mismatch) {
+    color: #f87171;
+  }
+  .ea-match-grid :global(.ea-mono-price) {
+    font-family: var(--font-mono);
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--ink);
+  }
+  .ea-match-grid :global(.ea-match-card h3) {
+    font-family: var(--font-serif, 'Instrument Serif', Georgia, serif);
+    font-size: 1.35rem;
+    font-weight: 400;
+    margin: 0;
+  }
+  .ea-match-grid :global(.ea-match-card h3 a) {
+    color: var(--ink);
+    text-decoration: none;
+  }
+  .ea-match-grid :global(.ea-match-card h3 a:hover) {
+    color: var(--accent);
+  }
+  .ea-match-grid :global(.ea-mc-spec) {
+    font-family: var(--font-mono);
+    font-size: 0.74rem;
+    color: var(--accent);
+    margin: 0;
+  }
+  .ea-match-grid :global(.ea-delta-list) {
+    margin: 0;
+    padding-left: 1.05rem;
+    font-size: 0.83rem;
+    line-height: 1.5;
+    color: var(--ink-2, var(--muted));
+    flex: 1;
+    display: grid;
+    gap: 0.3rem;
+  }
+  .ea-match-grid :global(.ea-mc-actions) {
+    display: flex;
+    gap: 0.5rem;
+    margin-top: 0.35rem;
+  }
+  .ea-match-grid :global(.ea-btn-primary) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 1;
+    padding: 0.55rem 0.8rem;
+    background: var(--accent-btn, #A84422);
+    color: var(--accent-btn-ink, #ffffff);
+    font-size: 0.84rem;
+    font-weight: 600;
+    text-decoration: none;
+  }
+  :global(html[data-theme='noir']) .ea-match-grid :global(.ea-btn-primary),
+  :global(html[data-theme='dark']) .ea-match-grid :global(.ea-btn-primary) {
+    background: #D96B43;
+    color: #0E0E0D;
+  }
+  .ea-match-grid :global(.ea-btn-primary:hover) {
+    filter: brightness(0.92);
+  }
+  .ea-match-grid :global(.ea-btn-ghost) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0.55rem 0.8rem;
+    background: var(--bg-stage, var(--surface));
+    border: 1px solid var(--hairline, var(--border));
+    color: var(--ink);
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    text-decoration: none;
+  }
+  .ea-match-grid :global(.ea-btn-ghost:hover) {
+    border-color: var(--accent);
+  }
+  .ea-compare-grid {
+    display: grid;
+    grid-template-columns: repeat(1, minmax(0, 1fr));
+    gap: 0.9rem;
+  }
+  @media (min-width: 768px) {
+    .ea-compare-grid {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+  .ea-compare-card {
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+    background: var(--bg-stage, var(--surface));
+    border: 1px solid var(--hairline, var(--border));
+    padding: 1.15rem;
+    text-decoration: none;
+  }
+  .ea-compare-card:hover {
+    border-color: var(--accent);
+  }
+  .ea-compare-card h3 {
+    font-family: var(--font-serif, 'Instrument Serif', Georgia, serif);
+    font-size: 1.25rem;
+    font-weight: 400;
+    line-height: 1.2;
+    color: var(--ink);
+    margin: 0;
+  }
+  .ea-compare-card p {
+    font-size: 0.84rem;
+    line-height: 1.55;
+    color: var(--ink-2, var(--muted));
+    margin: 0;
+    flex: 1;
+  }
+  .ea-compare-cta {
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    color: var(--accent);
+    margin-top: 0.3rem;
+  }
+  .ea-faq-list {
+    display: grid;
+    gap: 0.85rem;
+  }
+  .ea-faq-item {
+    background: var(--bg-stage, var(--surface));
+    border: 1px solid var(--hairline, var(--border));
+    padding: 1.1rem 1.25rem;
+  }
+  .ea-faq-item h3 {
+    font-size: 0.95rem;
+    font-weight: 600;
+    color: var(--ink);
+    margin: 0 0 0.4rem;
+  }
+  .ea-faq-item p {
+    font-size: 0.88rem;
+    line-height: 1.6;
+    color: var(--ink-2, var(--muted));
+    margin: 0;
+  }
+  .ea-pager {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
+  .ea-pager-link {
+    font-family: var(--font-mono);
+    font-size: 0.78rem;
+    padding: 0.65rem 1rem;
+    border: 1px solid var(--hairline, var(--border));
+    background: var(--bg-stage, var(--surface));
+    color: var(--ink);
+    text-decoration: none;
+  }
+  .ea-pager-link:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+</style>

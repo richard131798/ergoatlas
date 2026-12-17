@@ -1,0 +1,222 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import ErgoStudio from '../../components/ErgoStudio.astro';
+import { SITE } from '../../config/site';
+import {
+  COMPARISONS,
+  HEIGHT_PROFILES,
+  PRIMARY_STANDARDS,
+  EDITORIAL_LEAD,
+  SPEC_VERIFIED_ISO,
+  computeBiomechanics,
+  getItem,
+} from '../../data/ergoData';
+import { REGIONAL_DEALERS, localizeComparison } from '../../data/i18n';
+
+const title = 'ErgoAtlas FR — Calculateur Hauteur Bureau & Fauteuil';
+const description =
+  'Calculez la hauteur idéale de bureau assis-debout et siège ergonomique (ISO 9241-5 / BIFMA G1) sur 36 modèles : FlexiSpot E7, Aeron, Leap V2.';
+
+const hreflangLinks = [
+  { lang: 'en', href: `${SITE.url}/` },
+  { lang: 'de', href: `${SITE.url}/de/` },
+  { lang: 'fr', href: `${SITE.url}/fr/` },
+  { lang: 'ja', href: `${SITE.url}/ja/` },
+  { lang: 'x-default', href: `${SITE.url}/` },
+];
+
+const frComparisons = [
+  'flexispot-e7-vs-e7-pro',
+  'ikea-mittzon-vs-flexispot-e7',
+  'aeron-vs-embody',
+  'aeron-vs-leap-v2',
+  'interstuhl-every-is1-vs-steelcase-leap-v2',
+  'secretlab-regular-vs-xl',
+]
+  .map((slug) => COMPARISONS.find((c) => c.slug === slug))
+  .filter((c): c is NonNullable<typeof c> => Boolean(c))
+  .map((c) => {
+    const locComp = localizeComparison(c.slug, 'fr', c.title, c.verdictHeadline);
+    return {
+      ...c,
+      localTitle: locComp.title,
+      localVerdict: locComp.verdict,
+      winner: getItem(c.winnerSlug),
+    };
+  });
+
+const frHeights = HEIGHT_PROFILES.filter((p) => p.heightCm >= 155 && p.heightCm <= 196).map((p) => ({
+  ...p,
+  bio: computeBiomechanics({
+    heightCm: p.heightCm,
+    shoeCm: 2.5,
+    proportion: 'balanced',
+    monitorInches: p.heightCm >= 183 ? 32 : 27,
+    fixedDeskCm: 74,
+  }),
+}));
+
+const jsonLd = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'WebApplication',
+    name: 'ErgoAtlas FR — Studio Biomécanique 1:1 Bureau & Fauteuil',
+    url: `${SITE.url}/fr/`,
+    applicationCategory: 'UtilityApplication',
+    operatingSystem: 'Any (Browser-Local)',
+    inLanguage: 'fr',
+    isAccessibleForFree: true,
+    description,
+    dateModified: SPEC_VERIFIED_ISO,
+    author: {
+      '@type': 'Organization',
+      name: EDITORIAL_LEAD.name,
+      url: EDITORIAL_LEAD.url,
+    },
+    publisher: { '@id': `${SITE.url}/#organization` },
+  },
+];
+---
+
+<BaseLayout
+  title={title}
+  description={description}
+  lang="fr"
+  hreflangLinks={hreflangLinks}
+  jsonLd={jsonLd}
+  hideNextSteps={true}
+  pageType="hub-fr"
+>
+  <ErgoStudio lang="fr" />
+
+  <div class="studio-shell embed-hide">
+    <!-- Comparatifs Clés France & UE -->
+    <section class="atelier-section" data-track-sec="comparisons" aria-label="Comparatifs Mobilier Ergonomique UE">
+      <div class="section-head">
+        <div>
+          <div class="section-kicker">Comparatifs France &amp; Europe · 230V &amp; EN 1335</div>
+          <h2 class="section-title">Seuils Mécaniques &amp; Duels Phares</h2>
+        </div>
+        <a href="/compare/" class="ql-link-btn">Voir les 18 comparatifs →</a>
+      </div>
+
+      <div class="hairline-grid-2">
+        {frComparisons.map((c) => (
+          <article class="hairline-cell flex flex-col justify-between gap-3">
+            <div>
+              <div class="mono text-[10px] uppercase tracking-[0.14em]" style="color:var(--accent)">
+                Vainqueur · {c.winner?.name || c.winnerSlug}
+              </div>
+              <h3 class="mt-1 text-2xl leading-tight">
+                <a href={`/compare/${c.slug}/`} style="color:var(--ink);text-decoration:none">{c.localTitle}</a>
+              </h3>
+              <p class="mt-2 text-[13px] leading-relaxed" style="color:var(--ink-2)">{c.localVerdict}</p>
+            </div>
+            <div class="flex items-center gap-4 flex-wrap pt-1">
+              <a href={`/compare/${c.slug}/`} class="ql-link-btn">Consulter le verdict →</a>
+              <a
+                href={`/fr/?h=${c.testHeightCm}&model=${c.winnerSlug}#studio`}
+                class="mono text-[10px] uppercase tracking-[0.12em]"
+                style="color:var(--ink-3);text-decoration:none"
+              >
+                Tester {c.testHeightCm} cm dans le Studio
+              </a>
+            </div>
+          </article>
+        ))}
+      </div>
+    </section>
+
+    <!-- Table des Hauteurs par Taille -->
+    <section class="atelier-section" data-track-sec="heights" aria-label="Hauteur de bureau par taille en cm">
+      <div class="section-head">
+        <div>
+          <div class="section-kicker">Repères ISO 9241-5 par Stature</div>
+          <h2 class="section-title">Hauteur Assise &amp; Bureau selon Votre Taille</h2>
+        </div>
+        <a href="/height/" class="ql-link-btn">Tableau complet des 18 tailles →</a>
+      </div>
+
+      <div class="height-pill-grid mt-6">
+        {frHeights.slice(0, 12).map((h) => (
+          <a href={`/height/${h.slug}/`} class="height-pill-cell">
+            <span class="serif text-2xl leading-none">{h.heightCm} cm</span>
+            <span class="mono text-[10px]" style="color:var(--ink-3)">Assise {h.bio.poplitealHeightCm} cm</span>
+            <span class="mono text-[10px] mt-1" style="color:var(--ink-2)">
+              Bureau {h.bio.sittingElbowCm} / {h.bio.standingElbowCm} cm
+            </span>
+          </a>
+        ))}
+      </div>
+    </section>
+
+    <!-- Méthodologie ISO 9241-5 + Quand Passer Votre Chemin -->
+    <section class="atelier-section" data-track-sec="methodology" aria-label="Méthodologie ISO et critères de rejet">
+      <div class="section-head">
+        <div>
+          <div class="section-kicker">Normes ISO 9241-5 · EN 1335 · BIFMA G1-2013</div>
+          <h2 class="section-title">Méthodologie &amp; Quand Passer Votre Chemin</h2>
+        </div>
+        <a href="/benchmarks/" class="ql-link-btn">Repères BIFMA complets →</a>
+      </div>
+
+      <div class="notes-strip mt-6">
+        <div>
+          <div class="note-col-k">01 · Géométrie ISO 9241-5 &amp; BIFMA G1</div>
+          <p class="note-col-v">
+            ErgoAtlas déduit la hauteur d'assise de la <strong>hauteur poplitée (0,246 × taille + semelle)</strong>, applique un dégagement obligatoire de <strong>6,0 cm derrière le genou</strong> pour la profondeur de siège, puis ajoute la hauteur des coudes assis (<strong>0,135 × taille</strong>) afin d'éliminer les tensions trapéziennes des bureaux fixes à 74 cm.
+          </p>
+        </div>
+
+        <div>
+          <div class="note-col-k">02 · Distribution France &amp; Europe 230V</div>
+          <p class="note-col-v">
+            Les 36 fiches vérifient les plages réelles en millimètres sur les gammes disponibles en Europe 230V — notamment <strong>FlexiSpot E7 / E7 Pro / E7Q</strong>, <strong>Interstuhl EVERYis1</strong>, <strong>Vitra ID Trim</strong>, <strong>Herman Miller Aeron</strong> et <strong>Steelcase Leap V2</strong>.
+          </p>
+        </div>
+
+        <div>
+          <div class="note-col-k">03 · Quand Passer Votre Chemin</div>
+          <p class="note-col-v">
+            <strong>Moins de 165 cm pieds nus :</strong> évitez les bureaux dont le plancher bloque à 65 cm (IKEA MITTZON, MAGNUS Pro) et exigez un châssis 3 colonnes à 58 cm (FlexiSpot E7). <strong>Plus de 192 cm :</strong> écartez les plafonds à 123 cm au profit d'un E7 Pro (128,5 cm). <strong>Position en tailleur :</strong> évitez le cadre rigide de l'Aeron.
+          </p>
+        </div>
+      </div>
+
+      <div class="mt-8 pt-6" style="border-top:1px solid var(--hairline)">
+        <div class="flex items-baseline justify-between gap-4 flex-wrap">
+          <div class="section-kicker">Normes Primaires &amp; Références ({PRIMARY_STANDARDS.length})</div>
+          <a href="/about/#methodology" class="ql-link-btn">Méthodologie complète →</a>
+        </div>
+        <div class="standards-grid">
+          {PRIMARY_STANDARDS.slice(0, 4).map((std) => (
+            <a href={std.url} target="_blank" rel="noopener noreferrer" class="standard-chip">
+              <span class="standard-chip-code">{std.code} ↗</span>
+              <span class="standard-chip-pub">{std.publisher}</span>
+              <span class="standard-chip-scope">{std.title}</span>
+            </a>
+          ))}
+        </div>
+      </div>
+
+      <div class="mt-8 pt-6" style="border-top:1px solid var(--hairline)">
+        <div class="flex items-baseline justify-between gap-4 flex-wrap mb-4">
+          <div class="section-kicker">Revendeurs Officiels France &amp; UE (230V · EUR TTC)</div>
+          <a href="/fr/equipements/" class="ql-link-btn">Toutes les 36 fiches matériel →</a>
+        </div>
+        <div class="flex flex-wrap gap-2.5">
+          {REGIONAL_DEALERS.fr.map((d) => (
+            <a
+              href={`/api/go?p=${encodeURIComponent(d.slug)}&pos=hub_dealers_fr`}
+              target="_blank"
+              rel="sponsored nofollow noopener"
+              class="ql-btn"
+            >
+              {d.name} · {d.badge}
+            </a>
+          ))}
+        </div>
+      </div>
+    </section>
+  </div>
+</BaseLayout>

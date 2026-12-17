@@ -1,0 +1,332 @@
+---
+import BaseLayout from '../../../layouts/BaseLayout.astro';
+import { SITE } from '../../../config/site';
+import {
+  ERGO_ITEMS,
+  CHAIRS,
+  DESKS,
+  WORKBENCH_BOUNDS,
+  formatPrice,
+  type ErgonomicItem,
+} from '../../../data/ergoData';
+import { LOCALES, REGIONAL_DEALERS } from '../../../data/i18n';
+
+const locale = LOCALES.de;
+const title = '36 Bürostühle & Stehschreibtische (EUR) | ErgoAtlas';
+const description =
+  'Alle 22 ergonomischen Bürostühle und 14 Stehschreibtische mit Sitzhöhe, Hubbereich, DIN EN 1335 / BIFMA-Status, EUR-Preisen und DACH-Händlern.';
+
+const bifmaCount = DESKS.filter((d) => d.bifmaCompliant).length;
+const dealersDe = REGIONAL_DEALERS.de;
+
+function getMidHeight(item: ErgonomicItem): number {
+  if (item.category === 'chair') {
+    const raw = Math.round(((item.fitHeightMinCm ?? 160) + (item.fitHeightMaxCm ?? 190)) / 2);
+    return Math.max(WORKBENCH_BOUNDS.heightMinCm, Math.min(WORKBENCH_BOUNDS.heightMaxCm, raw));
+  }
+  return item.bifmaCompliant ? 163 : (item.deskHeightMaxCm ?? 125) >= 128 ? 191 : 175;
+}
+
+const hreflangLinks = [
+  { lang: 'en', href: `${SITE.url}/gear/` },
+  { lang: 'de', href: `${SITE.url}/de/geraete/` },
+  { lang: 'fr', href: `${SITE.url}/fr/equipements/` },
+  { lang: 'ja', href: `${SITE.url}/ja/gear/` },
+  { lang: 'x-default', href: `${SITE.url}/gear/` },
+];
+
+const itemListLd = {
+  '@context': 'https://schema.org',
+  '@type': 'ItemList',
+  name: 'ErgoAtlas DE — 36 kalibrierte Bürostühle & Stehschreibtische',
+  numberOfItems: ERGO_ITEMS.length,
+  itemListElement: ERGO_ITEMS.map((item, idx) => ({
+    '@type': 'ListItem',
+    position: idx + 1,
+    name: item.name,
+    url: `${SITE.url}/gear/${item.slug}/`,
+  })),
+};
+
+const breadcrumbLd = {
+  '@context': 'https://schema.org',
+  '@type': 'BreadcrumbList',
+  itemListElement: [
+    { '@type': 'ListItem', position: 1, name: 'Startseite (DE)', item: `${SITE.url}/de/` },
+    { '@type': 'ListItem', position: 2, name: '36 Geräte (DE)', item: `${SITE.url}/de/geraete/` },
+  ],
+};
+---
+
+<BaseLayout
+  title={title}
+  description={description}
+  canonical={`${SITE.url}/de/geraete/`}
+  lang="de"
+  hreflangLinks={hreflangLinks}
+  pageType="gear-index-de"
+  hideNextSteps={true}
+  jsonLd={[itemListLd, breadcrumbLd]}
+>
+  <article class="ea-shell">
+    <section class="ea-section" data-track-sec="de_gear_hero">
+      <div class="ea-eyebrow-row">
+        <span class="ea-eyebrow">GERÄTEREGISTER DE / AT / CH · DIN EN 1335 &amp; ISO 9241-5</span>
+        <div class="ea-locale-pills" aria-label="Sprachauswahl">
+          <a href="/gear/" class="ea-pill">EN · USD</a>
+          <a href="/de/geraete/" class="ea-pill ea-pill-active">DE · EUR</a>
+          <a href="/fr/equipements/" class="ea-pill">FR · EUR</a>
+          <a href="/ja/gear/" class="ea-pill">JA · JPY</a>
+        </div>
+      </div>
+
+      <h1 class="ea-h1">36 kalibrierte Bürostühle &amp; Stehschreibtische</h1>
+      <p class="ea-lead">
+        Vollständiges Millimeter-Verzeichnis nach DIN EN 1335, ISO 9241-5 und BIFMA G1-2013:
+        <strong>{CHAIRS.length} Bürostühle</strong> (37,5–55,5 cm Sitzhöhe, 38,1–50,0 cm Sitztiefe) sowie
+        <strong>{DESKS.length} 230V-Stehschreibtische</strong> (57,4–132,1 cm Hub, davon {bifmaCount} BIFMA-Tiefhub-Modelle ≤ 58 cm) mit EUR-Richtpreisen inkl. MwSt.
+      </p>
+
+      <div class="ea-cta-bar">
+        <a href="/de/#studio" class="ea-btn-primary">Im 1:1 Anthropometrie-Studio prüfen →</a>
+        <a href="/benchmarks/" class="ea-btn-ghost">Komplette 2026-Maßtabelle</a>
+      </div>
+    </section>
+
+    <section class="ea-section" data-track-sec="de_dealers_strip">
+      <span class="ea-eyebrow">AUTORISIERTE DACH &amp; EU-HÄNDLER (230V)</span>
+      <h2 class="ea-h2">{locale.sections.dealerHeading}</h2>
+      <p class="ea-disclosure ea-disclosure-top">{locale.sections.dealerDisclaimer}</p>
+      <div class="ea-dealer-grid">
+        {dealersDe.map((d) => (
+          <a
+            href={`/api/go?p=${d.slug}&pos=de_catalog_top`}
+            target="_blank"
+            rel="sponsored nofollow noopener"
+            class="ea-dealer-card"
+          >
+            <span class="ea-eyebrow">{d.region}</span>
+            <strong>{d.name}</strong>
+            <span class="ea-dealer-sub">{d.badge}</span>
+            <span class="ea-dealer-cta">{d.ctaLabel}</span>
+          </a>
+        ))}
+      </div>
+    </section>
+
+    <section class="ea-section" data-track-sec="de_gear_catalog">
+      <div class="ea-toolbar">
+        <div class="ea-filter-group" role="group" aria-label="Katalog filtern">
+          <button type="button" class="ea-filter-btn is-active" data-filter="all" aria-pressed="true">Alle ({ERGO_ITEMS.length})</button>
+          <button type="button" class="ea-filter-btn" data-filter="chair" aria-pressed="false">Bürostühle ({CHAIRS.length})</button>
+          <button type="button" class="ea-filter-btn" data-filter="desk" aria-pressed="false">Stehschreibtische ({DESKS.length})</button>
+          <button type="button" class="ea-filter-btn" data-filter="bifma" aria-pressed="false">BIFMA Tiefhub ≤ 58 cm ({bifmaCount})</button>
+        </div>
+        <div class="ea-search-wrap">
+          <label for="de-gear-search" class="sr-only">Modelle nach Marke oder Name filtern</label>
+          <input
+            id="de-gear-search"
+            name="de_gear_search"
+            type="search"
+            placeholder="Marke oder Modell suchen…"
+            class="ea-search-input"
+            autocomplete="off"
+          />
+        </div>
+      </div>
+
+      <p id="de-gear-count-status" class="ea-status-line" aria-live="polite">
+        Zeige alle {ERGO_ITEMS.length} kalibrierten Modelle · EUR-Richtpreise inkl. MwSt.
+      </p>
+
+      <div id="de-gear-grid" class="ea-card-grid">
+        {ERGO_ITEMS.map((item) => {
+          const isChair = item.category === 'chair';
+          const midH = getMidHeight(item);
+          return (
+            <div
+              class="ea-card"
+              data-category={item.category}
+              data-bifma={item.bifmaCompliant ? '1' : '0'}
+              data-search={`${item.name} ${item.brand} ${isChair ? 'bürostuhl stuhl' : 'stehschreibtisch tisch'}`.toLowerCase()}
+            >
+              <div class="ea-card-top">
+                <span class="ea-tag">
+                  {item.brand} · {isChair ? 'Bürostuhl' : 'Stehschreibtisch'}
+                  {item.regionalAvailability === 'us-direct' && <span class="ea-ship-tag">US-Direkt</span>}
+                </span>
+                <span class="ea-mono-price">{formatPrice(item, 'de')}</span>
+              </div>
+
+              <h3 class="ea-card-title">
+                <a href={`/gear/${item.slug}/`}>{item.name}</a>
+              </h3>
+
+              <p class="ea-card-spec">
+                {isChair
+                  ? `Sitzhöhe ${item.seatHeightMinCm}–${item.seatHeightMaxCm} cm · Tiefe ${item.seatDepthMinCm === item.seatDepthMaxCm ? `${item.seatDepthMinCm} cm fix` : `${item.seatDepthMinCm}–${item.seatDepthMaxCm} cm`}`
+                  : `Hub ${item.deskHeightMinCm}–${item.deskHeightMaxCm} cm · ${item.frameColumns} Säulen (${item.stageCount}-stufig)`}
+              </p>
+
+              <dl class="ea-mini-meta">
+                <div>
+                  <dt>Garantie</dt>
+                  <dd>{item.warrantyYears} J.</dd>
+                </div>
+                <div>
+                  <dt>Traglast</dt>
+                  <dd>{item.maxLoadKg} kg</dd>
+                </div>
+                <div>
+                  <dt>{isChair ? 'Körpergröße' : 'Norm / Tiefe'}</dt>
+                  <dd>
+                    {isChair
+                      ? `${item.fitHeightMinCm}–${item.fitHeightMaxCm} cm`
+                      : item.bifmaCompliant
+                        ? `BIFMA · ${item.desktopDepthCm} cm`
+                        : `${item.desktopDepthCm} cm Tiefe`}
+                  </dd>
+                </div>
+              </dl>
+
+              <div class="ea-card-actions">
+                <a
+                  href={`/api/go?p=${item.regionalDealers.de}&q=${item.slug}&pos=de_catalog_card`}
+                  target="_blank"
+                  rel="sponsored nofollow noopener"
+                  class="ea-btn-primary"
+                >
+                  EU-Preis prüfen →
+                </a>
+                <a href={`/de/?h=${midH}&model=${item.slug}#studio`} class="ea-btn-ghost">1:1 Studio</a>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      <div id="eaCatalogEmpty" class="ea-empty-state" hidden>
+        <p class="ea-empty-title">Keine Modelle entsprechen Ihrem Filter</p>
+        <p class="ea-empty-sub">Löschen Sie den Suchbegriff oder setzen Sie die Kategoriefilter zurück.</p>
+        <button type="button" id="eaResetFilters" class="ea-btn-primary ea-reset-btn">Filter zurücksetzen</button>
+      </div>
+    </section>
+  </article>
+</BaseLayout>
+
+<script is:inline>
+  (function () {
+    var btns = Array.prototype.slice.call(document.querySelectorAll('.ea-filter-btn'));
+    var input = document.getElementById('de-gear-search');
+    var cards = Array.prototype.slice.call(document.querySelectorAll('#de-gear-grid .ea-card'));
+    var status = document.getElementById('de-gear-count-status');
+    var emptyEl = document.getElementById('eaCatalogEmpty');
+    var resetBtn = document.getElementById('eaResetFilters');
+    var active = 'all';
+
+    function apply() {
+      var q = (input && input.value ? input.value : '').trim().toLowerCase();
+      var visible = 0;
+      cards.forEach(function (card) {
+        var cat = card.getAttribute('data-category');
+        var bifma = card.getAttribute('data-bifma') === '1';
+        var hay = card.getAttribute('data-search') || '';
+        var ok =
+          (active === 'all' ||
+            (active === 'chair' && cat === 'chair') ||
+            (active === 'desk' && cat === 'desk') ||
+            (active === 'bifma' && bifma)) &&
+          (!q || hay.indexOf(q) !== -1);
+        card.style.display = ok ? '' : 'none';
+        if (ok) visible++;
+      });
+      if (emptyEl) emptyEl.hidden = visible > 0;
+      if (status) {
+        status.textContent = 'Zeige ' + visible + ' von ' + cards.length + ' kalibrierten Modellen · EUR-Richtpreise inkl. MwSt.';
+      }
+    }
+
+    function setFilter(next) {
+      active = next || 'all';
+      btns.forEach(function (x) {
+        var isAct = (x.getAttribute('data-filter') || 'all') === active;
+        x.classList.toggle('is-active', isAct);
+        x.setAttribute('aria-pressed', isAct ? 'true' : 'false');
+      });
+      apply();
+    }
+
+    btns.forEach(function (b) {
+      b.addEventListener('click', function () {
+        setFilter(b.getAttribute('data-filter') || 'all');
+      });
+    });
+    if (input) input.addEventListener('input', apply);
+    if (resetBtn) {
+      resetBtn.addEventListener('click', function () {
+        if (input) input.value = '';
+        setFilter('all');
+        if (input) input.focus();
+      });
+    }
+  })();
+</script>
+
+<style>
+  .ea-shell { max-width: 74rem; margin: 0 auto; padding: 2.5rem 1.25rem 4.5rem; color: var(--ink); font-family: var(--font-sans); }
+  .ea-section { padding-bottom: 2.5rem; margin-bottom: 2.5rem; border-bottom: 1px solid var(--hairline, var(--border)); }
+  .ea-section:last-child { border-bottom: none; margin-bottom: 0; padding-bottom: 0; }
+  .ea-eyebrow-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; margin-bottom: 1rem; }
+  .ea-eyebrow { display: block; font-family: var(--font-mono); font-size: 0.68rem; letter-spacing: 0.13em; text-transform: uppercase; color: var(--ink-3, var(--muted)); }
+  .ea-locale-pills { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+  .ea-pill { font-family: var(--font-mono); font-size: 0.7rem; padding: 0.25rem 0.6rem; border: 1px solid var(--hairline, var(--border)); color: var(--ink-2, var(--muted)); text-decoration: none; border-radius: 999px; }
+  .ea-pill:hover, .ea-pill-active { border-color: var(--accent); color: var(--ink); background: color-mix(in srgb, var(--accent) 12%, transparent); }
+  .ea-h1 { font-family: var(--font-serif, 'Instrument Serif', Georgia, serif); font-size: clamp(2rem, 4.2vw, 3.2rem); line-height: 1.08; font-weight: 400; letter-spacing: -0.02em; margin: 0 0 1rem; }
+  .ea-h2 { font-family: var(--font-serif, 'Instrument Serif', Georgia, serif); font-size: clamp(1.45rem, 2.4vw, 2rem); font-weight: 400; margin: 0.35rem 0 1rem; }
+  .ea-lead { max-width: 52rem; font-size: 0.98rem; line-height: 1.65; color: var(--ink-2, var(--muted)); margin: 0 0 1.4rem; }
+  .ea-lead strong { color: var(--ink); }
+  .ea-cta-bar { display: flex; flex-wrap: wrap; gap: 0.7rem; }
+  .ea-btn-primary { display: inline-flex; align-items: center; justify-content: center; padding: 0.6rem 1.05rem; background: var(--accent-btn, #A84422); color: var(--accent-btn-ink, #ffffff); font-size: 0.82rem; font-weight: 600; text-decoration: none; border: none; cursor: pointer; }
+  :global(html[data-theme='noir']) .ea-btn-primary, :global(html[data-theme='dark']) .ea-btn-primary { background: #D96B43; color: #0E0E0D; }
+  .ea-btn-primary:hover { filter: brightness(0.92); }
+  .ea-btn-ghost { display: inline-flex; align-items: center; justify-content: center; padding: 0.6rem 0.9rem; border: 1px solid var(--hairline, var(--border)); background: var(--bg-stage, var(--surface)); color: var(--ink); font-family: var(--font-mono); font-size: 0.74rem; text-decoration: none; }
+  .ea-btn-ghost:hover { border-color: var(--accent); }
+  .ea-dealer-grid { display: grid; grid-template-columns: repeat(1, minmax(0, 1fr)); gap: 0.85rem; }
+  @media (min-width: 768px) { .ea-dealer-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  .ea-dealer-card { display: flex; flex-direction: column; gap: 0.3rem; background: var(--bg-stage, var(--surface)); border: 1px solid var(--hairline, var(--border)); padding: 1.05rem; text-decoration: none; color: var(--ink); }
+  .ea-dealer-card:hover { border-color: var(--accent); }
+  .ea-dealer-sub { font-size: 0.8rem; color: var(--ink-2, var(--muted)); flex: 1; }
+  .ea-dealer-cta { font-family: var(--font-mono); font-size: 0.74rem; color: var(--accent); margin-top: 0.3rem; }
+  .ea-disclosure { font-size: 0.76rem; color: var(--ink-3, var(--muted)); margin: 0.9rem 0 0; }
+  .ea-disclosure-top { margin: 0 0 1rem; }
+  .ea-status-line { font-family: var(--font-mono); font-size: 0.74rem; color: var(--ink-3, var(--muted)); margin: 0 0 1.1rem; }
+  .ea-ship-tag { display: inline-block; margin-left: 0.35rem; padding: 0.08rem 0.35rem; font-size: 0.62rem; border: 1px solid var(--hairline, var(--border)); color: var(--ink-2, var(--muted)); }
+  .ea-empty-state { margin-top: 1.25rem; padding: 2rem 1.25rem; text-align: center; background: var(--bg-stage, var(--surface)); border: 1px dashed var(--hairline, var(--border)); }
+  .ea-empty-title { font-family: var(--font-serif, 'Instrument Serif', Georgia, serif); font-size: 1.4rem; color: var(--ink); margin: 0 0 0.4rem; }
+  .ea-empty-sub { font-size: 0.86rem; color: var(--ink-2, var(--muted)); margin: 0 0 1rem; }
+  .ea-reset-btn { padding: 0.6rem 1.2rem; }
+  .ea-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.9rem; margin-bottom: 1.25rem; }
+  .ea-filter-group { display: flex; flex-wrap: wrap; gap: 0.45rem; }
+  .ea-filter-btn { font-family: var(--font-mono); font-size: 0.72rem; padding: 0.45rem 0.75rem; background: var(--bg-stage, var(--surface)); color: var(--ink-2, var(--muted)); border: 1px solid var(--hairline, var(--border)); cursor: pointer; }
+  .ea-filter-btn:hover, .ea-filter-btn.is-active { border-color: var(--accent); color: var(--ink); background: color-mix(in srgb, var(--accent) 12%, transparent); }
+  .ea-search-wrap { flex: 1 1 13rem; max-width: 18rem; }
+  .ea-search-input { width: 100%; padding: 0.5rem 0.75rem; font-size: 0.84rem; background: var(--bg-stage, var(--surface)); color: var(--ink); border: 1px solid var(--hairline, var(--border)); }
+  .ea-card-grid { display: grid; grid-template-columns: repeat(1, minmax(0, 1fr)); gap: 1rem; }
+  @media (min-width: 640px) { .ea-card-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (min-width: 1024px) { .ea-card-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  .ea-card { background: var(--bg-stage, var(--surface)); border: 1px solid var(--hairline, var(--border)); padding: 1.15rem; display: flex; flex-direction: column; gap: 0.6rem; }
+  .ea-card:hover { border-color: var(--accent); }
+  .ea-card-top { display: flex; justify-content: space-between; align-items: baseline; gap: 0.5rem; }
+  .ea-tag { font-family: var(--font-mono); font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--ink-3, var(--muted)); }
+  .ea-mono-price { font-family: var(--font-mono); font-size: 0.85rem; font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
+  .ea-card-title { font-family: var(--font-serif, 'Instrument Serif', Georgia, serif); font-size: 1.3rem; font-weight: 400; line-height: 1.2; margin: 0; }
+  .ea-card-title a { color: var(--ink); text-decoration: none; }
+  .ea-card-title a:hover { color: var(--accent); }
+  .ea-card-spec { font-family: var(--font-mono); font-size: 0.75rem; color: var(--accent); margin: 0; }
+  .ea-mini-meta { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.4rem; border-top: 1px solid var(--hairline, var(--border)); padding-top: 0.6rem; margin: 0.25rem 0 0; }
+  .ea-mini-meta dt { font-family: var(--font-mono); font-size: 0.63rem; text-transform: uppercase; letter-spacing: 0.07em; color: var(--ink-3, var(--muted)); }
+  .ea-mini-meta dd { font-family: var(--font-mono); font-size: 0.75rem; color: var(--ink); margin: 0.1rem 0 0; }
+  .ea-card-actions { display: flex; gap: 0.5rem; margin-top: 0.35rem; }
+  .ea-card-actions .ea-btn-primary { flex: 1; padding: 0.5rem 0.7rem; }
+  .ea-card-actions .ea-btn-ghost { padding: 0.5rem 0.65rem; }
+</style>

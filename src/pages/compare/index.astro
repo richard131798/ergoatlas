@@ -1,0 +1,523 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { SITE } from '../../config/site';
+import { COMPARISONS, getItem, formatPrice } from '../../data/ergoData';
+
+const title = '18 Ergonomic Chair & Desk Comparisons | ErgoAtlas';
+const description =
+  'Side-by-side millimeter comparisons across Aeron, Embody, Leap V2, Gesture, FlexiSpot E7, Uplift V2, and Secretlab with clear verdicts.';
+
+const enriched = COMPARISONS.map((comp) => {
+  const left = getItem(comp.leftSlug)!;
+  const right = getItem(comp.rightSlug)!;
+  const winner = comp.winnerSlug === left.slug ? left : right;
+  const category = left.category;
+  return { comp, left, right, winner, category };
+});
+
+const chairComps = enriched.filter((e) => e.category === 'chair');
+const deskComps = enriched.filter((e) => e.category === 'desk');
+
+const topMatrixSlugs = [
+  'aeron-vs-embody',
+  'aeron-vs-leap-v2',
+  'leap-v2-vs-gesture',
+  'aeron-size-b-vs-size-c',
+  'aeron-size-a-vs-size-b',
+  'haworth-fern-vs-embody',
+  'secretlab-regular-vs-xl',
+  'flexispot-e7-vs-uplift-v2',
+  'flexispot-e7-vs-e7-pro',
+  'uplift-v2-vs-v2-commercial',
+  'flexispot-e7q-vs-secretlab-magnus-pro-xl',
+];
+
+const matrixMeta: Record<string, { gap: string; cutoff: string }> = {
+  'aeron-vs-embody': { gap: '43.2 cm fixed pan vs 38.1–45.7 cm slider', cutoff: '163–185 cm (Aeron B) · All frames (Embody)' },
+  'aeron-vs-leap-v2': { gap: '40.6 cm min vs 39.4 cm min · 159 vs 181 kg', cutoff: '152–198 cm (Leap V2) · 163–185 cm (Aeron B)' },
+  'leap-v2-vs-gesture': { gap: '39.4 vs 40.6 cm low · 52.1 vs 53.3 cm max', cutoff: 'Petite & lumbar focus: Leap V2 · Tall arms: Gesture' },
+  'aeron-size-b-vs-size-c': { gap: '43.2 vs 47.0 cm depth (+3.8 cm femur pan)', cutoff: '163–180 cm: Size B · 183 cm+ (6\'0"+): Size C' },
+  'aeron-size-a-vs-size-b': { gap: '37.5 vs 40.6 cm low (-3.1 cm drop)', cutoff: 'Under 163 cm (5\'4"): Size A · 165 cm+: Size B' },
+  'haworth-fern-vs-embody': { gap: '54.6 vs 52.1 cm max · 4D vs 2D arms ($746 gap)', cutoff: '185–198 cm: Fern · Under 165 cm: Embody' },
+  'secretlab-regular-vs-xl': { gap: '100 vs 180 kg load · 49 vs 50 cm pan', cutoff: '172–185 cm: Regular · 186 cm+ or 95 kg+: XL' },
+  'flexispot-e7-vs-uplift-v2': { gap: '58.0–123.0 cm vs 64.3–129.3 cm (6.3 cm shift)', cutoff: 'Under 191 cm: E7 (BIFMA) · 192 cm+: Uplift V2' },
+  'flexispot-e7-vs-e7-pro': { gap: '58.0 vs 63.5 cm floor · 161 vs 200 kg', cutoff: 'Under 168 cm: E7 · 185 cm+ / heavy top: E7 Pro' },
+  'uplift-v2-vs-v2-commercial': { gap: '64.3 vs 57.4 cm floor (-6.9 cm BIFMA drop)', cutoff: 'Under 173 cm: V2-Commercial · 194 cm+: Standard V2' },
+  'flexispot-e7q-vs-secretlab-magnus-pro-xl': { gap: '4-leg 300 kg (60.5 cm) vs 2-leg 120 kg (65.0 cm)', cutoff: 'Stability & 15-yr warranty: E7Q · One-cord leg: MAGNUS' },
+};
+
+const matrixRows = topMatrixSlugs
+  .map((slug) => {
+    const entry = enriched.find((e) => e.comp.slug === slug);
+    if (!entry) return null;
+    return { ...entry, meta: matrixMeta[slug] };
+  })
+  .filter((r): r is NonNullable<typeof r> => Boolean(r));
+
+const compareFaqs = [
+  {
+    q: 'How does ErgoAtlas decide the winner in each head-to-head comparison?',
+    a: 'Every verdict scores manufacturer-published millimeter seat lift, seat pan depth, armrest drop, desk travel range, load rating, and commercial warranty length against ANSI/BIFMA G1-2013 and ISO 9241-5 anthropometric targets across statures from 152 cm to 196 cm. The model that fits a broader population without forcing footrests, thigh-rim pressure, or shoulder shrugging wins overall, while exact height exceptions are called out explicitly.',
+  },
+  {
+    q: 'Should I choose Herman Miller Aeron Size B, Embody, or Steelcase Leap V2?',
+    a: 'Pick Steelcase Leap V2 ($1,299) if you want the safest biomechanical fit across 152–198 cm via its 39.4 cm low drop, 40.0–47.6 cm sliding seat pan, and 181 kg rating. Pick Embody ($1,895) if you shift postures or sit cross-legged and want a frameless 38.1–45.7 cm rolling seat. Pick Aeron Size B ($1,445) only if you measure 163–182 cm, sit strictly upright, and prioritize 8Z Pellicle mesh cooling.',
+  },
+  {
+    q: 'When should I buy FlexiSpot E7 instead of Uplift V2 or FlexiSpot E7 Pro?',
+    a: 'Choose FlexiSpot E7 ($499) whenever anyone sharing the desk stands under 191 cm: its 58.0 cm minimum height passes ANSI/BIFMA G1-2013 petite seated standards without a footrest, beating Uplift V2 (64.3 cm) by 6.3 cm and E7 Pro (63.5 cm) by 5.5 cm. Step up to Uplift V2 (129.3 cm ceiling) or E7 Pro (128.5 cm ceiling, 200 kg payload) only at 192 cm+ standing height.',
+  },
+  {
+    q: 'Why do gaming chairs like Secretlab TITAN Evo lose to task chairs for petite users?',
+    a: 'Even Secretlab TITAN Evo Small bottoms out at 44.0 cm seat height with a 46.5 cm seat pan depth, and Regular starts at 45.0 cm with a 49.0 cm pan. Barefoot users under 163 cm have popliteal heights around 37.5–40.5 cm, causing dangling heels and behind-knee compression unless they switch to a 37.5–40.6 cm task chair such as Aeron Size A, Leap V2, or Steelcase Amia.',
+  },
+];
+
+const itemListLd = {
+  '@context': 'https://schema.org',
+  '@type': 'ItemList',
+  name: 'ErgoAtlas 18 Head-to-Head Hardware Comparisons',
+  numberOfItems: COMPARISONS.length,
+  itemListElement: COMPARISONS.map((c, i) => ({
+    '@type': 'ListItem',
+    position: i + 1,
+    name: c.title,
+    url: `${SITE.url}/compare/${c.slug}/`,
+  })),
+};
+
+const breadcrumbLd = {
+  '@context': 'https://schema.org',
+  '@type': 'BreadcrumbList',
+  itemListElement: [
+    { '@type': 'ListItem', position: 1, name: 'Home', item: `${SITE.url}/` },
+    { '@type': 'ListItem', position: 2, name: 'Comparisons', item: `${SITE.url}/compare/` },
+  ],
+};
+
+const faqLd = {
+  '@context': 'https://schema.org',
+  '@type': 'FAQPage',
+  mainEntity: compareFaqs.map((f) => ({
+    '@type': 'Question',
+    name: f.q,
+    acceptedAnswer: {
+      '@type': 'Answer',
+      text: f.a,
+    },
+  })),
+};
+---
+
+<BaseLayout
+  title={title}
+  description={description}
+  canonical={`${SITE.url}/compare/`}
+  pageType="compare-index"
+  jsonLd={[itemListLd, breadcrumbLd, faqLd]}
+>
+  <article class="ea-shell">
+    <section class="ea-section" data-track-sec="compare_index_hero">
+      <span class="ea-eyebrow">HEAD-TO-HEAD VERDICT LEDGER · {COMPARISONS.length} MATCHUPS</span>
+      <h1 class="ea-h1">18 Ergonomic Chair &amp; Desk Comparisons</h1>
+      <p class="ea-lead">
+        Every comparison names a decisive winner above the fold using published millimeter lift ranges, pan depth cutoffs, warranty length, and BIFMA G1-2013 fit scores across 7 benchmark heights, covering <strong>{chairComps.length} chair battles</strong> and <strong>{deskComps.length} standing-desk showdowns</strong>.
+      </p>
+      <div class="ea-cta-row">
+        <a href="/#studio" class="ea-btn-primary">Test Any Matchup in 1:1 Studio →</a>
+        <a href="/height/" class="ea-btn-ghost">Check Your Height Cutoff (152–196 cm)</a>
+        <a href="/benchmarks/" class="ea-btn-ghost">Full 36-Model BIFMA Ledger</a>
+      </div>
+    </section>
+
+    <section class="ea-section" data-track-sec="compare_verdict_matrix">
+      <span class="ea-eyebrow">AT-A-GLANCE SPECIFICATION DELTA · TOP {matrixRows.length} SHOWDOWNS</span>
+      <h2 class="ea-h2">Quick Head-to-Head Verdict Matrix</h2>
+      <div class="ea-table-wrap">
+        <table class="ea-table">
+          <thead>
+            <tr>
+              <th>Matchup</th>
+              <th>Decisive Dimension Gap</th>
+              <th>Petite / Tall Cutoff</th>
+              <th>Price Split</th>
+              <th>Overall Winner</th>
+              <th>1:1 Test</th>
+            </tr>
+          </thead>
+          <tbody>
+            {matrixRows.map(({ comp, left, right, winner, meta }) => (
+              <tr>
+                <td>
+                  <a href={`/compare/${comp.slug}/`} class="ea-table-link">
+                    <strong>{comp.title}</strong>
+                  </a>
+                </td>
+                <td class="ea-mono-cell">{meta.gap}</td>
+                <td>{meta.cutoff}</td>
+                <td class="ea-mono-cell">{formatPrice(left, 'en')} vs {formatPrice(right, 'en')}</td>
+                <td class="ea-winner-cell">{winner.name}</td>
+                <td>
+                  <a href={`/?h=${comp.testHeightCm}&model=${comp.winnerSlug}#studio`} class="ea-mini-link">
+                    @{comp.testHeightCm} cm →
+                  </a>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="ea-section" data-track-sec="compare_rules">
+      <span class="ea-eyebrow">VERDICT METHODOLOGY &amp; HARD WALK-AWAY RULES</span>
+      <h2 class="ea-h2">How to Read Our Biomechanical Verdicts &amp; When to Walk Away</h2>
+      <ul class="ea-rules-list">
+        <li>
+          <strong>Fixed-Pan Rim vs. Sliding Seat Depth:</strong> Chairs with fixed rigid perimeter rims (Herman Miller Aeron Size A <code>40.6 cm</code>, Size B <code>43.2 cm</code>, Size C <code>47.0 cm</code>) enforce strict femur-length brackets. Walk away from fixed pans if you ever sit cross-legged or sit on the <code>180–183 cm</code> boundary; choose a sliding pan like Steelcase Leap V2 (<code>40.0–47.6 cm</code>) or Embody (<code>38.1–45.7 cm</code>).
+        </li>
+        <li>
+          <strong>ANSI/BIFMA G1-2013 Low-Desk Floor (58.0 cm):</strong> Walk away from <code>64.3–65.0 cm</code> minimum-height desks (Uplift V2, Secretlab MAGNUS Pro, IKEA MITTZON) if any user is under <code>165 cm</code> barefoot and refuses a footrest. Verified passing frames drop to <code>57.4–58.0 cm</code> (Uplift V2-Commercial, Steelcase Solo, Herman Miller Jarvis Bamboo, FlexiSpot E7).
+        </li>
+        <li>
+          <strong>Tall Standing Ceiling Cutoff (123.0 cm):</strong> Walk away from <code>123.0 cm</code> max-height frames (FlexiSpot E7, Jarvis Bamboo) if you stand <code>193 cm</code> (6'4") or taller in shoes, where neutral standing elbows reach <code>123.1 cm+</code>. Step up to <code>128.5–132.1 cm</code> frames such as FlexiSpot E7 Pro, Uplift V2, or Branch Standing Desk.
+        </li>
+        <li>
+          <strong>Commercial Warranty &amp; Load Rating Gate:</strong> Commercial task chairs (Steelcase <code>181 kg</code>, Herman Miller <code>159 kg</code>, Haworth <code>147 kg</code>) carry <code>12-year</code> structural warranties, whereas lifestyle and gaming hardware commonly cap warranties at <code>5 years</code> and <code>90–120 kg</code>. Always factor cost-per-warranty-year into price gaps.
+        </li>
+      </ul>
+    </section>
+
+    <section class="ea-section" data-track-sec="compare_chairs">
+      <span class="ea-eyebrow">ERGONOMIC SEATING · {chairComps.length} VERDICTS</span>
+      <h2 class="ea-h2">Flagship Chair Head-to-Heads &amp; Sizing Cutoffs</h2>
+      <div class="ea-comp-grid">
+        {chairComps.map(({ comp, left, right, winner }) => (
+          <a href={`/compare/${comp.slug}/`} class="ea-comp-card">
+            <div class="ea-comp-top">
+              <span class="ea-winner-tag">Winner: {winner.name}</span>
+              <span class="ea-price-delta">
+                {formatPrice(left, 'en')} vs {formatPrice(right, 'en')}
+              </span>
+            </div>
+            <h3>{comp.title}</h3>
+            <p class="ea-verdict">{comp.verdictHeadline}</p>
+            <div class="ea-spec-line">
+              <span>{left.seatHeightMinCm}–{left.seatHeightMaxCm} cm vs {right.seatHeightMinCm}–{right.seatHeightMaxCm} cm lift</span>
+              <span class="ea-arrow">Full Verdict →</span>
+            </div>
+          </a>
+        ))}
+      </div>
+    </section>
+
+    <section class="ea-section" data-track-sec="compare_desks">
+      <span class="ea-eyebrow">STANDING DESKS · {deskComps.length} VERDICTS</span>
+      <h2 class="ea-h2">Standing Desk Head-to-Heads</h2>
+      <div class="ea-comp-grid">
+        {deskComps.map(({ comp, left, right, winner }) => (
+          <a href={`/compare/${comp.slug}/`} class="ea-comp-card">
+            <div class="ea-comp-top">
+              <span class="ea-winner-tag">Winner: {winner.name}</span>
+              <span class="ea-price-delta">
+                {formatPrice(left, 'en')} vs {formatPrice(right, 'en')}
+              </span>
+            </div>
+            <h3>{comp.title}</h3>
+            <p class="ea-verdict">{comp.verdictHeadline}</p>
+            <div class="ea-spec-line">
+              <span>{left.deskHeightMinCm}–{left.deskHeightMaxCm} cm vs {right.deskHeightMinCm}–{right.deskHeightMaxCm} cm</span>
+              <span class="ea-arrow">Full Verdict →</span>
+            </div>
+          </a>
+        ))}
+      </div>
+    </section>
+
+    <section class="ea-section" data-track-sec="compare_faq">
+      <span class="ea-eyebrow">FREQUENTLY ASKED COMPARISON QUESTIONS</span>
+      <h2 class="ea-h2">Head-to-Head Buying FAQ</h2>
+      <div class="ea-faq-grid">
+        {compareFaqs.map((f) => (
+          <div class="ea-faq-card">
+            <h3>{f.q}</h3>
+            <p>{f.a}</p>
+          </div>
+        ))}
+      </div>
+    </section>
+  </article>
+</BaseLayout>
+
+<style>
+  .ea-shell {
+    max-width: 74rem;
+    margin: 0 auto;
+    padding: 2.5rem 1.25rem 4.5rem;
+    color: var(--ink);
+    font-family: var(--font-sans);
+  }
+  .ea-section {
+    padding-bottom: 2.75rem;
+    margin-bottom: 2.75rem;
+    border-bottom: 1px solid var(--hairline, var(--border));
+  }
+  .ea-section:last-child {
+    border-bottom: none;
+    margin-bottom: 0;
+    padding-bottom: 0;
+  }
+  .ea-eyebrow {
+    display: block;
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--ink-3, var(--muted));
+    margin-bottom: 0.6rem;
+  }
+  .ea-h1 {
+    font-family: var(--font-serif, 'Instrument Serif', Georgia, serif);
+    font-size: clamp(2.1rem, 4.4vw, 3.3rem);
+    line-height: 1.08;
+    font-weight: 400;
+    letter-spacing: -0.02em;
+    margin: 0 0 1rem;
+  }
+  .ea-h2 {
+    font-family: var(--font-serif, 'Instrument Serif', Georgia, serif);
+    font-size: clamp(1.5rem, 2.5vw, 2.1rem);
+    font-weight: 400;
+    margin: 0 0 1.25rem;
+  }
+  .ea-lead {
+    max-width: 52rem;
+    font-size: 1rem;
+    line-height: 1.65;
+    color: var(--ink-2, var(--muted));
+    margin: 0 0 1.35rem;
+  }
+  .ea-lead strong {
+    color: var(--ink);
+  }
+  .ea-cta-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.65rem;
+  }
+  .ea-btn-primary {
+    padding: 0.68rem 1.15rem;
+    background: var(--accent-btn, #A84422);
+    color: var(--accent-btn-ink, #ffffff);
+    font-size: 0.84rem;
+    font-weight: 600;
+    text-decoration: none;
+  }
+  :global(html[data-theme='noir']) .ea-btn-primary,
+  :global(html[data-theme='dark']) .ea-btn-primary {
+    background: #D96B43;
+    color: #0E0E0D;
+  }
+  .ea-btn-primary:hover {
+    filter: brightness(0.92);
+  }
+  .ea-btn-ghost {
+    padding: 0.68rem 1.05rem;
+    border: 1px solid var(--hairline, var(--border));
+    background: var(--bg-stage, var(--surface));
+    color: var(--ink);
+    font-family: var(--font-mono);
+    font-size: 0.74rem;
+    text-decoration: none;
+  }
+  .ea-btn-ghost:hover {
+    border-color: var(--accent);
+  }
+  .ea-table-wrap {
+    overflow-x: auto;
+    border: 1px solid var(--hairline, var(--border));
+    background: var(--bg-stage, var(--surface));
+  }
+  .ea-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.82rem;
+    text-align: left;
+  }
+  .ea-table th {
+    font-family: var(--font-mono);
+    font-size: 0.67rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--ink-3, var(--muted));
+    padding: 0.75rem 0.85rem;
+    border-bottom: 1px solid var(--hairline, var(--border));
+    white-space: nowrap;
+  }
+  .ea-table td {
+    padding: 0.72rem 0.85rem;
+    border-bottom: 1px solid var(--hairline, var(--border));
+    color: var(--ink-2, var(--muted));
+    vertical-align: top;
+  }
+  .ea-table tr:last-child td {
+    border-bottom: none;
+  }
+  .ea-mono-cell {
+    font-family: var(--font-mono);
+    font-size: 0.76rem;
+    font-variant-numeric: tabular-nums;
+    color: var(--ink) !important;
+  }
+  .ea-winner-cell {
+    font-family: var(--font-mono);
+    font-size: 0.76rem;
+    font-weight: 600;
+    color: var(--accent) !important;
+    white-space: nowrap;
+  }
+  .ea-table-link {
+    color: var(--ink);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+  .ea-mini-link {
+    font-family: var(--font-mono);
+    font-size: 0.74rem;
+    color: var(--accent);
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  .ea-rules-list {
+    margin: 0;
+    padding-left: 1.2rem;
+    display: grid;
+    gap: 0.85rem;
+    max-width: 58rem;
+  }
+  .ea-rules-list li {
+    font-size: 0.92rem;
+    line-height: 1.65;
+    color: var(--ink-2, var(--muted));
+  }
+  .ea-rules-list strong {
+    color: var(--ink);
+  }
+  .ea-rules-list code {
+    font-family: var(--font-mono);
+    font-size: 0.8em;
+    padding: 0.08rem 0.35rem;
+    border: 1px solid var(--hairline, var(--border));
+    background: var(--bg-stage, var(--surface));
+    color: var(--ink);
+  }
+  .ea-comp-grid {
+    display: grid;
+    grid-template-columns: repeat(1, minmax(0, 1fr));
+    gap: 1rem;
+  }
+  @media (min-width: 768px) {
+    .ea-comp-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  .ea-comp-card {
+    display: flex;
+    flex-direction: column;
+    gap: 0.65rem;
+    background: var(--bg-stage, var(--surface));
+    border: 1px solid var(--hairline, var(--border));
+    padding: 1.3rem;
+    text-decoration: none;
+    transition: border-color 160ms ease;
+  }
+  .ea-comp-card:hover {
+    border-color: var(--accent);
+  }
+  .ea-comp-top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+  .ea-winner-tag {
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    padding: 0.2rem 0.5rem;
+    background: color-mix(in srgb, var(--accent) 14%, transparent);
+    color: var(--accent);
+    font-weight: 600;
+  }
+  :global(html[data-theme='noir']) .ea-winner-tag,
+  :global(html[data-theme='dark']) .ea-winner-tag {
+    background: rgba(217, 107, 67, 0.2);
+    color: #F08A64;
+  }
+  .ea-price-delta {
+    font-family: var(--font-mono);
+    font-size: 0.74rem;
+    color: var(--ink-3, var(--muted));
+    font-variant-numeric: tabular-nums;
+  }
+  .ea-comp-card h3 {
+    font-family: var(--font-serif, 'Instrument Serif', Georgia, serif);
+    font-size: 1.45rem;
+    font-weight: 400;
+    line-height: 1.18;
+    color: var(--ink);
+    margin: 0;
+  }
+  .ea-verdict {
+    font-size: 0.88rem;
+    line-height: 1.55;
+    color: var(--ink-2, var(--muted));
+    margin: 0;
+    flex: 1;
+  }
+  .ea-spec-line {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding-top: 0.7rem;
+    border-top: 1px solid var(--hairline, var(--border));
+    font-family: var(--font-mono);
+    font-size: 0.74rem;
+    color: var(--ink-3, var(--muted));
+  }
+  .ea-arrow {
+    color: var(--accent);
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .ea-faq-grid {
+    display: grid;
+    grid-template-columns: repeat(1, minmax(0, 1fr));
+    gap: 1rem;
+  }
+  @media (min-width: 768px) {
+    .ea-faq-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  .ea-faq-card {
+    background: var(--bg-stage, var(--surface));
+    border: 1px solid var(--hairline, var(--border));
+    padding: 1.25rem;
+  }
+  .ea-faq-card h3 {
+    font-family: var(--font-serif, 'Instrument Serif', Georgia, serif);
+    font-size: 1.28rem;
+    font-weight: 400;
+    line-height: 1.25;
+    color: var(--ink);
+    margin: 0 0 0.55rem;
+  }
+  .ea-faq-card p {
+    font-size: 0.86rem;
+    line-height: 1.6;
+    color: var(--ink-2, var(--muted));
+    margin: 0;
+  }
+</style>

@@ -1,0 +1,2968 @@
+---
+import {
+  ERGO_ITEMS,
+  USER_PRESETS,
+  WORKBENCH_BOUNDS,
+  MONITOR_OPTIONS,
+  PROPORTION_INVERSE_FACTOR,
+  MEDICAL_DISCLAIMER,
+  computeBiomechanics,
+  getEffectiveDeskRange,
+  scoreItemFit,
+  formatPrice,
+  formatHeightImperial,
+  cmToInches,
+  type ErgonomicItem,
+  type ShoeHeightCm,
+} from '../data/ergoData';
+import { getLocale, REGIONAL_DEALERS, type LangCode } from '../data/i18n';
+
+interface Props {
+  lang?: LangCode;
+}
+
+const { lang = 'en' } = Astro.props;
+const loc = getLocale(lang);
+
+const regionKey: 'us' | 'de' | 'fr' | 'jp' =
+  lang === 'de' ? 'de' : lang === 'fr' ? 'fr' : lang === 'ja' ? 'jp' : 'us';
+
+const defaultShoeCm: ShoeHeightCm = lang === 'ja' ? 0 : WORKBENCH_BOUNDS.defaultShoeCm;
+const defaultFixedDeskCm = lang === 'ja' ? 72 : WORKBENCH_BOUNDS.defaultFixedDeskCm;
+const defaultWeightKg = WORKBENCH_BOUNDS.defaultWeightKg;
+const defaultDesktopThicknessCm = WORKBENCH_BOUNDS.defaultDesktopThicknessCm;
+const defaultWeightLb = Math.round(defaultWeightKg * 2.20462);
+
+const initialBio = computeBiomechanics({
+  heightCm: WORKBENCH_BOUNDS.defaultHeightCm,
+  weightKg: defaultWeightKg,
+  shoeCm: defaultShoeCm,
+  proportion: WORKBENCH_BOUNDS.defaultProportion,
+  monitorInches: WORKBENCH_BOUNDS.defaultMonitorInches,
+  fixedDeskCm: defaultFixedDeskCm,
+  desktopThicknessCm: defaultDesktopThicknessCm,
+});
+
+const dealerNameMap = new Map<string, string>();
+for (const group of Object.values(REGIONAL_DEALERS)) {
+  for (const d of group) {
+    dealerNameMap.set(d.slug, d.name);
+  }
+}
+
+function getDealerSlug(item: ErgonomicItem): string {
+  return item.regionalDealers[regionKey] || item.dealerSlug;
+}
+
+function getDealerShortName(slug: string): string {
+  const full = dealerNameMap.get(slug) || slug;
+  return full.replace(/\s*\(.*?\)\s*/g, '').replace(/\s+Store$/i, '');
+}
+
+const BASE_FLAGSHIP_WEIGHT: Record<string, number> = {
+  'herman-miller-aeron-b': 100,
+  'steelcase-leap-v2': 98,
+  'herman-miller-embody': 96,
+  'uplift-v2-commercial': 95,
+  'flexispot-e7-pro': 93,
+  'steelcase-gesture': 92,
+  'haworth-fern': 90,
+  'herman-miller-aeron-c': 89,
+  'herman-miller-aeron-a': 89,
+  'uplift-v2': 88,
+  'flexispot-e7': 87,
+  'okamura-contessa-2': 86,
+  'interstuhl-every-is1': 85,
+  'vitra-id-trim': 84,
+  'flexispot-e7q-odin': 83,
+  'steelcase-solo': 82,
+  'fully-jarvis-bamboo': 81,
+  'humanscale-freedom': 80,
+  'haworth-zody-2': 79,
+  'herman-miller-mirra-2': 78,
+  'secretlab-magnus-pro-xl': 77,
+  'steelcase-karman': 76,
+  'steelcase-amia': 75,
+  'secretlab-titan-evo-r': 74,
+  'secretlab-titan-evo-xl': 73,
+  'secretlab-titan-evo-s': 72,
+  'desky-dual-hardwood': 70,
+  'okamura-sylphy': 69,
+  'herman-miller-sayl': 68,
+  'secretlab-magnus-pro': 66,
+  'branch-standing-desk': 62,
+  'branch-verve': 58,
+  'autonomous-smartdesk-pro': 54,
+  'branch-ergonomic-pro': 52,
+  'ikea-mittzon-electric': 46,
+  'flexispot-e5': 40,
+};
+
+function getFlagshipWeight(item: ErgonomicItem, code: LangCode): number {
+  let w = BASE_FLAGSHIP_WEIGHT[item.slug] ?? Math.min(80, Math.round(item.priceUsd / 20));
+  if (code === 'de') {
+    if (item.slug === 'interstuhl-every-is1') w += 15;
+    else if (item.slug === 'vitra-id-trim') w += 12;
+    else if (item.slug === 'flexispot-e7-pro') w += 5;
+    else if (item.slug === 'flexispot-e7') w += 8;
+  } else if (code === 'fr') {
+    if (item.slug === 'interstuhl-every-is1') w += 12;
+    else if (item.slug === 'vitra-id-trim') w += 12;
+    else if (item.slug === 'flexispot-e7-pro') w += 5;
+    else if (item.slug === 'flexispot-e7') w += 8;
+  } else if (code === 'ja') {
+    if (item.slug === 'okamura-contessa-2') w += 15;
+    else if (item.slug === 'okamura-sylphy') w += 26;
+    else if (item.slug === 'flexispot-e7') w += 9;
+    else if (item.slug === 'herman-miller-aeron-a') w += 8;
+  }
+  return w;
+}
+
+function fmtTpl(tpl: string, map: Record<string, string>): string {
+  let out = tpl;
+  for (const [k, v] of Object.entries(map)) {
+    out = out.split(`{${k}}`).join(v);
+  }
+  return out;
+}
+
+const AERON_SKU_SIZE: Record<string, 'A' | 'B' | 'C'> = {
+  'herman-miller-aeron-a': 'A',
+  'herman-miller-aeron-b': 'B',
+  'herman-miller-aeron-c': 'C',
+};
+const AERON_SIZE_RANK: Record<'A' | 'B' | 'C', number> = { A: 0, B: 1, C: 2 };
+const SECRETLAB_SKU_SIZE: Record<string, 'S' | 'R' | 'XL'> = {
+  'secretlab-titan-evo-s': 'S',
+  'secretlab-titan-evo-r': 'R',
+  'secretlab-titan-evo-xl': 'XL',
+};
+const SECRETLAB_SIZE_RANK: Record<'S' | 'R' | 'XL', number> = { S: 0, R: 1, XL: 2 };
+
+function buildSsrDelta(item: ErgonomicItem, bio: typeof initialBio): string {
+  const s = loc.studio;
+  const fLen = (n: number) => `${(Math.round(n * 10) / 10).toFixed(1)} cm`;
+  const fDel = (n: number) => `${n > 0 ? '+' : ''}${(Math.round(n * 10) / 10).toFixed(1)} cm`;
+  const parts: string[] = [];
+  if (item.category === 'chair') {
+    if (bio.weightKg > item.maxLoadKg) {
+      parts.push(fmtTpl(s.loadExceededTpl, { w: `${bio.weightKg} kg`, max: String(item.maxLoadKg) }));
+    }
+    const aeronSku = AERON_SKU_SIZE[item.slug];
+    if (aeronSku && aeronSku !== bio.recommendedAeronSize) {
+      const dir = AERON_SIZE_RANK[aeronSku] < AERON_SIZE_RANK[bio.recommendedAeronSize] ? s.undersizedWord : s.oversizedWord;
+      parts.push(
+        fmtTpl(s.sku2dMismatchTpl, {
+          series: 'Aeron',
+          rec: bio.recommendedAeronSize,
+          h: `${bio.heightCm} cm`,
+          w: `${bio.weightKg} kg`,
+          sku: aeronSku,
+          dir,
+        })
+      );
+    }
+    const secretlabSku = SECRETLAB_SKU_SIZE[item.slug];
+    if (secretlabSku && secretlabSku !== bio.recommendedSecretlabSize) {
+      const dir =
+        SECRETLAB_SIZE_RANK[secretlabSku] < SECRETLAB_SIZE_RANK[bio.recommendedSecretlabSize]
+          ? s.undersizedWord
+          : s.oversizedWord;
+      parts.push(
+        fmtTpl(s.sku2dMismatchTpl, {
+          series: 'TITAN Evo',
+          rec: bio.recommendedSecretlabSize,
+          h: `${bio.heightCm} cm`,
+          w: `${bio.weightKg} kg`,
+          sku: secretlabSku,
+          dir,
+        })
+      );
+    }
+    const shMin = item.seatHeightMinCm ?? 40;
+    const shMax = item.seatHeightMaxCm ?? 52;
+    const sdMin = item.seatDepthMinCm ?? 41;
+    const sdMax = item.seatDepthMaxCm ?? 46;
+    if (bio.poplitealHeightCm < shMin) {
+      parts.push(fmtTpl(s.seatMinAboveTpl, { min: fLen(shMin), delta: fDel(shMin - bio.poplitealHeightCm) }));
+    } else if (bio.poplitealHeightCm > shMax) {
+      parts.push(fmtTpl(s.seatMaxBelowTpl, { max: fLen(shMax), diff: fLen(bio.poplitealHeightCm - shMax) }));
+    } else {
+      parts.push(fmtTpl(s.seatClearsTpl, { target: fLen(bio.poplitealHeightCm), min: fLen(shMin), max: fLen(shMax) }));
+    }
+    if (bio.buttockPoplitealCm < sdMin - 1.5) {
+      parts.push(fmtTpl(s.panDepthDeepTpl, { diff: fLen(sdMin - bio.buttockPoplitealCm) }));
+    } else if (bio.buttockPoplitealCm > sdMax + 2.0) {
+      parts.push(fmtTpl(s.panDepthShortTpl, { diff: fLen(bio.buttockPoplitealCm - sdMax) }));
+    }
+  } else {
+    const eff = getEffectiveDeskRange(item, bio.desktopThicknessCm);
+    const dMin = eff.minCm;
+    const dMax = eff.maxCm;
+    if (bio.sittingElbowCm < dMin) {
+      parts.push(fmtTpl(s.aboveLowStopTpl, { min: fLen(dMin), delta: fDel(dMin - bio.sittingElbowCm) }));
+    } else {
+      parts.push(fmtTpl(s.clearsLowStopTpl, { target: fLen(bio.sittingElbowCm), min: fLen(dMin) }));
+    }
+    if (bio.standingElbowCm > dMax) {
+      parts.push(fmtTpl(s.belowCeilingTpl, { max: fLen(dMax), diff: fLen(bio.standingElbowCm - dMax) }));
+    } else {
+      parts.push(fmtTpl(s.clearsCeilingTpl, { target: fLen(bio.standingElbowCm), max: fLen(dMax) }));
+    }
+  }
+  return parts.slice(0, 2).join(' · ');
+}
+
+const initialRows = ERGO_ITEMS.map((item) => {
+  const fit = scoreItemFit(item, initialBio);
+  const dealerSlug = getDealerSlug(item);
+  const effRange = item.category === 'desk' ? getEffectiveDeskRange(item, initialBio.desktopThicknessCm) : null;
+  return {
+    item,
+    fit,
+    effRange,
+    flagshipWeight: getFlagshipWeight(item, lang),
+    primaryDelta: buildSsrDelta(item, initialBio),
+    dealerSlug,
+    dealerLabel: getDealerShortName(dealerSlug),
+    priceLabel: formatPrice(item, lang),
+  };
+}).sort((a, b) => b.fit.score - a.fit.score || b.flagshipWeight - a.flagshipWeight || b.item.warrantyYears - a.item.warrantyYears);
+
+const exactInitialCount = initialRows.filter((r) => r.fit.status === 'exact').length;
+const initialTopChair = initialRows.find((r) => r.item.category === 'chair') || initialRows[0];
+const initialTopDesk = initialRows.find((r) => r.item.category === 'desk') || initialRows[0];
+const initialBestValue =
+  [...initialRows]
+    .filter(
+      (r) =>
+        r.fit.status === 'exact' &&
+        r.item.slug !== initialTopChair?.item.slug &&
+        r.item.slug !== initialTopDesk?.item.slug
+    )
+    .sort((a, b) => a.item.priceUsd - b.item.priceUsd || b.fit.score - a.fit.score)[0] ||
+  initialRows.find((r) => r.item.slug !== initialTopChair?.item.slug && r.item.slug !== initialTopDesk?.item.slug) ||
+  initialRows[2];
+const initialShowFixCard = initialBio.fixedDeskDeltaCm > 2.5;
+
+// Compact client catalog payload (all 36 models with mechanical bounds + localized price & dealer)
+const clientCatalog = ERGO_ITEMS.map((item) => {
+  const dealerSlug = getDealerSlug(item);
+  return {
+    slug: item.slug,
+    name: item.name,
+    brand: item.brand,
+    category: item.category,
+    sizeCode: item.sizeCode || 'Std',
+    priceUsd: item.priceUsd,
+    priceLabel: formatPrice(item, lang),
+    warrantyYears: item.warrantyYears,
+    maxLoadKg: item.maxLoadKg,
+    flagshipWeight: getFlagshipWeight(item, lang),
+    stageCount: item.stageCount ?? null,
+    seatHeightMinCm: item.seatHeightMinCm ?? null,
+    seatHeightMaxCm: item.seatHeightMaxCm ?? null,
+    seatDepthMinCm: item.seatDepthMinCm ?? null,
+    seatDepthMaxCm: item.seatDepthMaxCm ?? null,
+    armrestMinCm: item.armrestMinCm ?? null,
+    armrestMaxCm: item.armrestMaxCm ?? null,
+    fitHeightMinCm: item.fitHeightMinCm ?? null,
+    fitHeightMaxCm: item.fitHeightMaxCm ?? null,
+    deskHeightMinCm: item.deskHeightMinCm ?? null,
+    deskHeightMaxCm: item.deskHeightMaxCm ?? null,
+    deskSpecBasis: item.deskSpecBasis || 'with-25mm-top',
+    desktopDepthCm: item.desktopDepthCm ?? null,
+    bifmaCompliant: Boolean(item.bifmaCompliant),
+    dealerSlug,
+    dealerLabel: getDealerShortName(dealerSlug),
+  };
+});
+
+const uiStrings = {
+  lang,
+  regionKey,
+  badgeExact: loc.statusBadges.exact,
+  badgeMarginal: loc.statusBadges.marginal,
+  badgeMismatch: loc.statusBadges.mismatch,
+  badgeBifmaPass: loc.statusBadges.bifmaPass,
+  badgeBifmaFail: loc.statusBadges.bifmaFail,
+  copied: loc.actions.copied,
+  inspectModel: loc.actions.inspectModel,
+  footrestWarning: loc.metrics.footrestWarning,
+  footrestClear: loc.metrics.footrestClear,
+  tabAll: lang === 'de' ? 'Alle' : lang === 'fr' ? 'Tous' : lang === 'ja' ? '全機種' : 'All',
+  tabChairs: lang === 'de' ? 'Stühle' : lang === 'fr' ? 'Sièges' : lang === 'ja' ? 'チェア' : 'Chairs',
+  tabDesks: lang === 'de' ? 'Tische' : lang === 'fr' ? 'Bureaux' : lang === 'ja' ? 'デスク' : 'Desks',
+  tabExact: loc.statusBadges.exact,
+  tooHigh: lang === 'de' ? 'zu hoch' : lang === 'fr' ? 'trop haut' : lang === 'ja' ? '高すぎ' : 'too high',
+  tooLow: lang === 'de' ? 'zu tief' : lang === 'fr' ? 'trop bas' : lang === 'ja' ? '低すぎ' : 'too low',
+  neutral: lang === 'de' ? 'neutral' : lang === 'fr' ? 'neutre' : lang === 'ja' ? '適正範囲' : 'neutral',
+  checkPrice: lang === 'de' ? 'Händler →' : lang === 'fr' ? 'Boutique →' : lang === 'ja' ? '価格を見る →' : 'Check Price →',
+  specPlate: lang === 'de' ? 'Datenblatt' : lang === 'fr' ? 'Fiche' : lang === 'ja' ? '仕様' : 'Spec Plate',
+  downloadPng: lang === 'de' ? 'Bauplan PNG' : lang === 'fr' ? 'Plan PNG' : lang === 'ja' ? '設計図PNG保存' : 'Download Blueprint PNG',
+  copyReddit: lang === 'de' ? 'Reddit-Tabelle' : lang === 'fr' ? 'Tableau Reddit' : lang === 'ja' ? 'Markdown表コピー' : 'Copy Reddit Table',
+  copyShare: loc.actions.shareSetup,
+  copyEmbed: loc.actions.embedWidget,
+  exportSvg: loc.actions.exportSvg,
+  socialCard45: loc.actions.socialCard45,
+  stipendPdf: loc.actions.stipendPdf,
+  proportions: loc.controls.proportions,
+  thicknesses: loc.controls.thicknesses,
+  medicalDisclaimer: lang === 'en' ? MEDICAL_DISCLAIMER : loc.medicalDisclaimerShort,
+  boardTitle:
+    lang === 'de'
+      ? '36 Modelle im Live-Passform-Vergleich'
+      : lang === 'fr'
+        ? 'Matrice de Compatibilité — 36 Modèles'
+        : lang === 'ja'
+          ? '全36機種 リアルタイム適合ボード'
+          : '36-Model Hardware Compatibility Board',
+  searchPlaceholder:
+    lang === 'de'
+      ? 'Modelle filtern (Aeron, E7…)'
+      : lang === 'fr'
+        ? 'Filtrer 36 modèles (Aeron, E7…)'
+        : lang === 'ja'
+          ? '36機種を検索（アーロン、E7…）'
+          : 'Filter 36 models (Aeron, E7…)',
+  ...loc.studio,
+};
+
+const tabLabels = {
+  dual: lang === 'de' ? 'Dual-Ansicht' : lang === 'fr' ? 'Double Vue' : lang === 'ja' ? '着座＋立位' : 'Dual Split',
+  seated: lang === 'de' ? 'Sitzen' : lang === 'fr' ? 'Assis' : lang === 'ja' ? '着座' : 'Seated',
+  standing: lang === 'de' ? 'Stehen' : lang === 'fr' ? 'Debout' : lang === 'ja' ? '立位' : 'Standing',
+  fixedRef: lang === 'de' ? 'Fixtisch-Linie' : lang === 'fr' ? 'Repère Fixe' : lang === 'ja' ? '固定デスク基準線' : 'Fixed Desk Ref',
+  pinnedLabel: lang === 'de' ? 'Fokus-Modell' : lang === 'fr' ? 'Modèle ciblé' : lang === 'ja' ? '注目モデル' : 'Focused Model',
+  clearPin: lang === 'de' ? 'Zurücksetzen' : lang === 'fr' ? 'Effacer' : lang === 'ja' ? '解除' : 'Clear',
+  shareNative: lang === 'de' ? 'Teilen' : lang === 'fr' ? 'Partager' : lang === 'ja' ? '共有' : 'Share',
+};
+
+const studioConfig = {
+  bounds: WORKBENCH_BOUNDS,
+  inverseFactor: PROPORTION_INVERSE_FACTOR,
+  defaultShoeCm,
+  defaultFixedDeskCm,
+  defaultWeightKg,
+  defaultDesktopThicknessCm,
+  presets: USER_PRESETS,
+  monitors: MONITOR_OPTIONS,
+  ui: uiStrings,
+  catalog: clientCatalog,
+};
+---
+
+<div class="studio-shell" id="ergoStudioRoot" data-lang={lang}>
+  <!-- 1. Editorial Masthead & Live 4-Metric Telemetry Strip -->
+  <section class="masthead" data-track-sec="hero" aria-label="Workstation Telemetry">
+    <div>
+      <div class="masthead-eyebrow">
+        <span>{loc.eyebrow}</span>
+        <span style="color:var(--ink-4)">·</span>
+        <span style="color:var(--ink-3)">{loc.folioPlate}</span>
+      </div>
+      <h1 class="masthead-title">
+        {loc.heroTitlePre}<em>{loc.heroTitleEm}</em>{loc.heroTitlePost}
+      </h1>
+      <p class="masthead-caption">{loc.heroSub}</p>
+      <div class="verdict-pills" aria-live="polite">
+        <span class="verdict-pill">
+          <span>{loc.metrics.aeronSize}:</span>
+          <strong id="eaAeronPill">{loc.studio.aeronFitPrefix} {initialBio.recommendedAeronSize}</strong>
+        </span>
+        <span class="verdict-pill">
+          <span>{loc.metrics.secretlabSize}:</span>
+          <strong id="eaSecretlabPill">{loc.studio.secretlabFitPrefix} {initialBio.recommendedSecretlabSize}</strong>
+        </span>
+        <span
+          id="eaDeskAlertPill"
+          class={`verdict-pill ${initialBio.fixedDeskDeltaCm > 2.5 ? 'verdict-pill-accent' : ''}`}
+        >
+          <span id="eaDeskAlertText">
+            {initialBio.fixedDeskCm} cm {loc.studio.deskWord}: {initialBio.fixedDeskDeltaCm > 0 ? '+' : ''}{initialBio.fixedDeskDeltaCm} cm {initialBio.fixedDeskDeltaCm > 2.5 ? uiStrings.tooHigh : uiStrings.neutral}
+          </span>
+        </span>
+        <span
+          id="eaFootrestPill"
+          class={`verdict-pill verdict-pill-accent ${initialBio.fixedDeskDeltaCm > 2.5 ? '' : 'hidden'}`}
+        >
+          <strong id="eaFootrestText">
+            {initialBio.fixedDeskDeltaCm > 2.5
+              ? fmtTpl(loc.studio.footrestNeededTpl, { val: `${initialBio.fixedDeskDeltaCm.toFixed(1)} cm` })
+              : ''}
+          </strong>
+        </span>
+      </div>
+    </div>
+
+    <div class="telemetry-strip" aria-live="polite">
+      <div class="metric">
+        <span class="metric-label">{loc.metrics.seatHeight}</span>
+        <span class="metric-val" id="eaOutSeat">{initialBio.poplitealHeightCm} cm</span>
+        <span class="metric-sub">
+          <span class="status-dot optimal"></span>
+          <span id="eaOutDepth">{loc.studio.depthLabel} {initialBio.buttockPoplitealCm} cm</span>
+        </span>
+      </div>
+
+      <div class="metric">
+        <span class="metric-label">{loc.metrics.seatedDesk}</span>
+        <span class="metric-val" id="eaOutSitDesk">{initialBio.sittingElbowCm} cm</span>
+        <span
+          class={`metric-sub ${Math.abs(initialBio.fixedDeskDeltaCm) > 2.5 ? 'warn' : 'optimal'}`}
+          id="eaOutDeskDeltaWrap"
+        >
+          <span
+            class={`status-dot ${Math.abs(initialBio.fixedDeskDeltaCm) > 2.5 ? 'warn' : 'optimal'}`}
+            id="eaOutDeskDeltaDot"
+          ></span>
+          <span id="eaOutDeskDelta">
+            {initialBio.fixedDeskDeltaCm > 0 ? '+' : ''}{initialBio.fixedDeskDeltaCm} cm {uiStrings.tooHigh}
+          </span>
+        </span>
+      </div>
+
+      <div class="metric">
+        <span class="metric-label">{loc.metrics.standingDesk}</span>
+        <span class="metric-val" id="eaOutStandDesk">{initialBio.standingElbowCm} cm</span>
+        <span class="metric-sub">
+          <span class="status-dot optimal" id="eaOutStandDot"></span>
+          <span id="eaOutStandBand">{loc.studio.clearsBifmaTpl.replace('{val}', '123 cm')}</span>
+        </span>
+      </div>
+
+      <div class="metric">
+        <span class="metric-label">{loc.metrics.monitorTopSit}</span>
+        <span class="metric-val" id="eaOutMonSit">{initialBio.monitorTopBezelSitCm} cm</span>
+        <span class="metric-sub">
+          <span class="status-dot"></span>
+          <span id="eaOutViewDist">{initialBio.viewingDistanceMinCm}–{initialBio.viewingDistanceMaxCm} cm {loc.studio.arcWord}</span>
+        </span>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. Live 1:1 Architectural SVG Elevation Stage -->
+  <section class="stage-wrap" id="studio" data-track-sec="studio" aria-label="1:1 Workstation Elevation Stage">
+    <div class="stage-toolbar">
+      <div class="stage-tabs" role="tablist" aria-label="Posture Elevation View">
+        <button class="stage-tab active" type="button" role="tab" data-mode="dual" aria-selected="true">
+          {tabLabels.dual}
+        </button>
+        <button class="stage-tab" type="button" role="tab" data-mode="seated" aria-selected="false">
+          {tabLabels.seated}
+        </button>
+        <button class="stage-tab" type="button" role="tab" data-mode="standing" aria-selected="false">
+          {tabLabels.standing}
+        </button>
+      </div>
+
+      <div class="stage-options">
+        <button
+          class="mini-toggle"
+          id="eaToggleFixed"
+          type="button"
+          aria-pressed="true"
+        >
+          <span class="mini-dot" aria-hidden="true"></span>
+          <span>{tabLabels.fixedRef}</span>
+        </button>
+
+        <span class="brand-sep" aria-hidden="true"></span>
+
+        <div class="seg-text" role="group" aria-label={loc.controls.unitToggle}>
+          <button class="seg-btn" id="eaUnitCm" type="button" aria-pressed="true">CM</button>
+          <span class="seg-slash">/</span>
+          <button class="seg-btn" id="eaUnitIn" type="button" aria-pressed="false">IN</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="stage-grid" id="eaStageGrid" data-view="dual">
+      <!-- Seated 1:1 Elevation Pane -->
+      <div class="stage-pane pane-seated">
+        <span class="pane-tag">{tabLabels.seated} · 1:1 BIFMA G1-2013</span>
+        <span class="pane-note" id="eaSeatPaneNote">{WORKBENCH_BOUNDS.defaultHeightCm} cm · {formatHeightImperial(WORKBENCH_BOUNDS.defaultHeightCm)} · {WORKBENCH_BOUNDS.defaultMonitorInches}" {loc.studio.displayWord}</span>
+        <svg
+          id="eaSvgSeated"
+          class="stage-svg"
+          viewBox="0 0 560 350"
+          role="img"
+          aria-label="1:1 Seated ergonomic elevation diagram showing seat height, desk height, monitor eye-level, and fixed desk reference line"
+        >
+          <desc>ErgoAtlas 1:1 Seated Biomechanical Elevation (BIFMA G1-2013 / ISO 9241-5) — ergoatlas.com</desc>
+          <g id="eaSeatedGrid"></g>
+          <!-- Floor line -->
+          <line x1="28" y1="320" x2="532" y2="320" stroke="var(--hairline-strong)" stroke-width="1.2" />
+          <text x="30" y="336" fill="var(--ink-3)" font-family="var(--font-mono)" font-size="8.5" letter-spacing="1.2">{loc.studio.svgFloorDatum}</text>
+          <g id="eaSeatedScene"></g>
+        </svg>
+      </div>
+
+      <!-- Standing 1:1 Elevation Pane -->
+      <div class="stage-pane pane-standing">
+        <span class="pane-tag">{tabLabels.standing} · 1:1 ISO 9241-5</span>
+        <span class="pane-note" id="eaStandPaneNote">{loc.studio.standPrefix} {initialBio.standingElbowCm} cm · {loc.studio.eyePrefix} {initialBio.standingEyeCm} cm</span>
+        <svg
+          id="eaSvgStanding"
+          class="stage-svg"
+          viewBox="0 0 420 350"
+          role="img"
+          aria-label="1:1 Standing ergonomic elevation diagram showing standing desk height and eye-level monitor sightline"
+        >
+          <desc>ErgoAtlas 1:1 Standing Biomechanical Elevation (BIFMA G1-2013 / ISO 9241-5) — ergoatlas.com</desc>
+          <g id="eaStandingGrid"></g>
+          <line x1="24" y1="320" x2="396" y2="320" stroke="var(--hairline-strong)" stroke-width="1.2" />
+          <text x="26" y="336" fill="var(--ink-3)" font-family="var(--font-mono)" font-size="8.5" letter-spacing="1.2">{loc.studio.svgFloorDatum}</text>
+          <g id="eaStandingScene"></g>
+        </svg>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. Precision Control Rail + Safari-Safe Export Toolbar -->
+  <section class="spec-bar" aria-label="Anthropometric Controls">
+    <!-- 6 Zero-Clamp Body Presets -->
+    <div class="preset-strip" role="group" aria-label={loc.presetsLabel}>
+      <span class="ctrl-label">{loc.presetsLabel}</span>
+      {USER_PRESETS.map((p) => (
+        <button
+          type="button"
+          class="preset-pill"
+          data-preset-id={p.id}
+          aria-pressed={p.id === 'median-5-9' ? 'true' : 'false'}
+        >
+          {loc.presetLabels[p.id] || p.shortLabel}
+        </button>
+      ))}
+    </div>
+
+    <!-- 5 Primary Anthropometric Sliders & Toggles -->
+    <div class="controls-grid">
+      <!-- Standing Height Slider (145..208 cm) -->
+      <div class="ctrl-group">
+        <div class="ctrl-head">
+          <label for="eaHeight" class="ctrl-label">{loc.controls.heightLabel}</label>
+          <span class="ctrl-readout" id="eaHeightReadout">
+            {WORKBENCH_BOUNDS.defaultHeightCm} cm · {formatHeightImperial(WORKBENCH_BOUNDS.defaultHeightCm)}
+          </span>
+        </div>
+        <div class="slider-track-shell">
+          <input
+            type="range"
+            id="eaHeight"
+            name="height_cm"
+            class="leica-range"
+            min={WORKBENCH_BOUNDS.heightMinCm}
+            max={WORKBENCH_BOUNDS.heightMaxCm}
+            step="1"
+            value={WORKBENCH_BOUNDS.defaultHeightCm}
+          />
+        </div>
+        <div class="slider-scale">
+          <span>145 cm (4'9")</span>
+          <span>175 cm (5'9")</span>
+          <span>208 cm (6'10")</span>
+        </div>
+      </div>
+
+      <!-- Footwear Heel -->
+      <div class="ctrl-group ctrl-divider">
+        <div class="ctrl-head">
+          <span class="ctrl-label">{loc.controls.footwearLabel}</span>
+        </div>
+        <div class="choice-row" role="group" aria-label={loc.controls.footwearLabel}>
+          <button type="button" class="choice-btn" data-shoe="0" aria-pressed={defaultShoeCm === 0 ? 'true' : 'false'}>{loc.controls.shoes['0']}</button>
+          <button type="button" class="choice-btn" data-shoe="2.5" aria-pressed={defaultShoeCm === 2.5 ? 'true' : 'false'}>{loc.controls.shoes['2.5']}</button>
+          <button type="button" class="choice-btn" data-shoe="3.5" aria-pressed={defaultShoeCm === 3.5 ? 'true' : 'false'}>{loc.controls.shoes['3.5']}</button>
+        </div>
+      </div>
+
+      <!-- Body Proportion -->
+      <div class="ctrl-group ctrl-divider">
+        <div class="ctrl-head">
+          <span class="ctrl-label">{loc.controls.proportionLabel}</span>
+        </div>
+        <div class="choice-row" role="group" aria-label={loc.controls.proportionLabel}>
+          <button type="button" class="choice-btn" data-prop="balanced" aria-pressed="true">{loc.controls.proportions.balanced}</button>
+          <button type="button" class="choice-btn" data-prop="long-legs" aria-pressed="false">{loc.controls.proportions['long-legs']}</button>
+          <button type="button" class="choice-btn" data-prop="long-torso" aria-pressed="false">{loc.controls.proportions['long-torso']}</button>
+        </div>
+      </div>
+
+      <!-- Monitor Diagonal (Single Clean Row) -->
+      <div class="ctrl-group ctrl-divider">
+        <div class="ctrl-head">
+          <span class="ctrl-label">{loc.controls.monitorLabel}</span>
+        </div>
+        <div class="choice-row choice-row-nowrap" role="group" aria-label={loc.controls.monitorLabel}>
+          {MONITOR_OPTIONS.map((m) => (
+            <button
+              type="button"
+              class="choice-btn"
+              data-mon={m.inches}
+              aria-pressed={m.inches === WORKBENCH_BOUNDS.defaultMonitorInches ? 'true' : 'false'}
+            >
+              {m.inches}"
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <!-- Current Fixed Desk Reference Slider (66..82 cm) -->
+      <div class="ctrl-group ctrl-divider">
+        <div class="ctrl-head">
+          <label for="eaFixedDesk" class="ctrl-label">{loc.controls.fixedDeskLabel}</label>
+          <span class="ctrl-readout" id="eaFixedDeskReadout">
+            {defaultFixedDeskCm} cm ({cmToInches(defaultFixedDeskCm)}")
+          </span>
+        </div>
+        <div class="slider-track-shell">
+          <input
+            type="range"
+            id="eaFixedDesk"
+            name="fixed_desk_cm"
+            class="leica-range"
+            min={WORKBENCH_BOUNDS.fixedDeskMinCm}
+            max={WORKBENCH_BOUNDS.fixedDeskMaxCm}
+            step="1"
+            value={defaultFixedDeskCm}
+          />
+        </div>
+        <div class="slider-scale">
+          <span>66 cm (26")</span>
+          <span>74 cm (29")</span>
+          <span>82 cm (32")</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Compact Secondary Calibration Row: Body Weight (2D Aeron/TITAN + Load Check) & Desktop Thickness -->
+    <div class="controls-subrow">
+      <div class="subctrl-inline">
+        <label for="eaWeight" class="ctrl-label">{loc.controls.weightLabel}</label>
+        <div class="weight-stepper">
+          <button type="button" id="eaWeightDec" class="weight-step-btn" aria-label="Decrease body weight by 5 kg">−</button>
+          <input
+            type="number"
+            id="eaWeight"
+            name="weight_kg"
+            class="weight-input"
+            min={WORKBENCH_BOUNDS.weightMinKg}
+            max={WORKBENCH_BOUNDS.weightMaxKg}
+            step="1"
+            value={defaultWeightKg}
+          />
+          <button type="button" id="eaWeightInc" class="weight-step-btn" aria-label="Increase body weight by 5 kg">+</button>
+        </div>
+        <span class="ctrl-readout" id="eaWeightReadout">{defaultWeightKg} kg · {defaultWeightLb} lb</span>
+      </div>
+
+      <div class="subctrl-inline">
+        <span class="ctrl-label">{loc.controls.desktopThicknessLabel}</span>
+        <div class="choice-row choice-row-nowrap" role="group" aria-label={loc.controls.desktopThicknessLabel}>
+          <button type="button" class="choice-btn" data-top="0" aria-pressed="false">{loc.controls.thicknesses['0']}</button>
+          <button type="button" class="choice-btn" data-top="2.5" aria-pressed="true">{loc.controls.thicknesses['2.5']}</button>
+          <button type="button" class="choice-btn" data-top="3.8" aria-pressed="false">{loc.controls.thicknesses['3.8']}</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Viral Export & Share Toolbar (Safari-Safe) -->
+    <div class="action-strip">
+      <div class="action-group">
+        <button type="button" id="eaExportPng" class="ql-btn ql-btn-accent">
+          {uiStrings.downloadPng}
+        </button>
+        <button type="button" id="eaExportSocial45" class="ql-btn">
+          {loc.actions.socialCard45}
+        </button>
+        <button type="button" id="eaExportSvg" class="ql-btn">
+          {uiStrings.exportSvg}
+        </button>
+        <button type="button" id="eaCopyReddit" class="ql-btn">
+          {uiStrings.copyReddit}
+        </button>
+        <button type="button" id="eaPrintStipend" class="ql-btn">
+          {loc.actions.stipendPdf}
+        </button>
+        <button type="button" id="eaCopyShare" class="ql-btn">
+          {uiStrings.copyShare}
+        </button>
+        <button type="button" id="eaCopyEmbed" class="ql-btn">
+          {uiStrings.copyEmbed}
+        </button>
+        <button type="button" id="eaNativeShare" class="ql-btn" hidden>
+          {tabLabels.shareNative}
+        </button>
+      </div>
+      <span id="eaToast" class="mono text-[11px]" style="color:var(--accent)" aria-live="polite"></span>
+    </div>
+  </section>
+
+  <!-- 24px Attribution Bar (visible strictly inside ?embed=1) -->
+  <div class="embed-attribution">
+    <span>
+      {loc.studio.embedAttrLead}{' '}
+      <a href="https://ergoatlas.com/" target="_blank" rel="noopener">{loc.studio.embedAttrLink}</a>
+    </span>
+    <span class="mono">ISO 9241-5</span>
+  </div>
+
+  <!-- 3.5 High-Conversion "Top 3 Exact-Fit Picks" Shortlist Strip (with Above-Fold FTC Disclosure) -->
+  <section class="top3-section embed-hide" id="eaTop3Section" data-track-sec="top3-picks" aria-label={loc.studio.top3Title}>
+    <div class="top3-ftc-bar">{loc.sections.dealerDisclaimer}</div>
+    <div class="section-head" style="padding-bottom:12px">
+      <div>
+        <div class="section-kicker">{loc.studio.top3Kicker}</div>
+        <h2 class="section-title" style="font-size:clamp(22px,2.1vw,30px)">{loc.studio.top3Title}</h2>
+      </div>
+      <a href="#hardware-board" class="ql-link-btn">{uiStrings.boardTitle} ↓</a>
+    </div>
+
+    <div class="top3-grid" id="eaTop3Grid">
+      {initialTopChair && (
+        <article class="top3-card">
+          <div>
+            <div class="top3-card-head">
+              <span class="top3-tag">{loc.studio.top3ChairTag}</span>
+              <span class={`fit-badge fit-badge-${initialTopChair.fit.status}`}>
+                {initialTopChair.fit.status === 'exact' ? loc.statusBadges.exact : initialTopChair.fit.status === 'marginal' ? loc.statusBadges.marginal : loc.statusBadges.mismatch} · {initialTopChair.fit.score}
+              </span>
+            </div>
+            <a href={`/gear/${initialTopChair.item.slug}/`} class="top3-name">{initialTopChair.item.name}</a>
+            <div class="top3-meta">{initialTopChair.primaryDelta}</div>
+            <div class="top3-spec-line">
+              {loc.studio.seatLabel} {initialTopChair.item.seatHeightMinCm}–{initialTopChair.item.seatHeightMaxCm} cm · {initialTopChair.item.maxLoadKg} kg
+            </div>
+          </div>
+          <div class="top3-foot">
+            <div class="top3-price">
+              {initialTopChair.priceLabel}
+              <span>{loc.studio.yrWarrantyTpl.replace('{yr}', String(initialTopChair.item.warrantyYears))}</span>
+            </div>
+            <a
+              href={`/api/go?p=${encodeURIComponent(initialTopChair.dealerSlug)}&q=${encodeURIComponent(initialTopChair.item.slug)}&pos=top3_chair`}
+              target="_blank"
+              rel="sponsored nofollow noopener"
+              class="ql-btn ql-btn-primary"
+            >
+              {loc.studio.top3CheckPrice}
+            </a>
+          </div>
+        </article>
+      )}
+
+      {initialTopDesk && (
+        <article class="top3-card">
+          <div>
+            <div class="top3-card-head">
+              <span class="top3-tag">{loc.studio.top3DeskTag}</span>
+              <span class={`fit-badge fit-badge-${initialTopDesk.fit.status}`}>
+                {initialTopDesk.fit.status === 'exact' ? loc.statusBadges.exact : initialTopDesk.fit.status === 'marginal' ? loc.statusBadges.marginal : loc.statusBadges.mismatch} · {initialTopDesk.fit.score}
+              </span>
+            </div>
+            <a href={`/gear/${initialTopDesk.item.slug}/`} class="top3-name">{initialTopDesk.item.name}</a>
+            <div class="top3-meta">{initialTopDesk.primaryDelta}</div>
+            <div class="top3-spec-line">
+              {loc.studio.travelLabel} {initialTopDesk.effRange ? `${initialTopDesk.effRange.minCm}–${initialTopDesk.effRange.maxCm}` : `${initialTopDesk.item.deskHeightMinCm}–${initialTopDesk.item.deskHeightMaxCm}`} cm · {initialTopDesk.item.maxLoadKg} kg
+            </div>
+          </div>
+          <div class="top3-foot">
+            <div class="top3-price">
+              {initialTopDesk.priceLabel}
+              <span>{loc.studio.yrWarrantyTpl.replace('{yr}', String(initialTopDesk.item.warrantyYears))}</span>
+            </div>
+            <a
+              href={`/api/go?p=${encodeURIComponent(initialTopDesk.dealerSlug)}&q=${encodeURIComponent(initialTopDesk.item.slug)}&pos=top3_desk`}
+              target="_blank"
+              rel="sponsored nofollow noopener"
+              class="ql-btn ql-btn-primary"
+            >
+              {loc.studio.top3CheckPrice}
+            </a>
+          </div>
+        </article>
+      )}
+
+      {initialShowFixCard ? (
+        <article class="top3-card top3-card-accent">
+          <div>
+            <div class="top3-card-head">
+              <span class="top3-tag">{loc.studio.top3FixTag}</span>
+              <span class="fit-badge fit-badge-marginal">
+                +{initialBio.fixedDeskDeltaCm.toFixed(1)} cm
+              </span>
+            </div>
+            <div class="top3-name">{loc.studio.top3FixTitle}</div>
+            <div class="top3-meta">
+              {fmtTpl(loc.studio.top3FixSubTpl, {
+                delta: `${initialBio.fixedDeskDeltaCm.toFixed(1)} cm`,
+                bezel: `${initialBio.monitorTopBezelSitCm.toFixed(1)} cm`,
+              })}
+            </div>
+            <div class="top3-spec-line">{loc.studio.top3FixBadge}</div>
+          </div>
+          <div class="top3-foot">
+            <div class="top3-price">
+              {fmtTpl(loc.studio.footrestNeededTpl, { val: `${initialBio.fixedDeskDeltaCm.toFixed(1)} cm` })}
+              <span>ISO 9241-5 · BIFMA G1-2013</span>
+            </div>
+            <a
+              href="/api/go?p=ergotron&q=monitor-arm&pos=top3_accessory"
+              target="_blank"
+              rel="sponsored nofollow noopener"
+              class="ql-btn ql-btn-primary"
+            >
+              {loc.studio.top3FixCta}
+            </a>
+          </div>
+        </article>
+      ) : initialBestValue && (
+        <article class="top3-card">
+          <div>
+            <div class="top3-card-head">
+              <span class="top3-tag">{loc.studio.top3ValueTag}</span>
+              <span class={`fit-badge fit-badge-${initialBestValue.fit.status}`}>
+                {initialBestValue.fit.status === 'exact' ? loc.statusBadges.exact : initialBestValue.fit.status === 'marginal' ? loc.statusBadges.marginal : loc.statusBadges.mismatch} · {initialBestValue.fit.score}
+              </span>
+            </div>
+            <a href={`/gear/${initialBestValue.item.slug}/`} class="top3-name">{initialBestValue.item.name}</a>
+            <div class="top3-meta">{initialBestValue.primaryDelta}</div>
+            <div class="top3-spec-line">
+              {initialBestValue.item.category === 'chair'
+                ? `${loc.studio.seatLabel} ${initialBestValue.item.seatHeightMinCm}–${initialBestValue.item.seatHeightMaxCm} cm · ${initialBestValue.item.maxLoadKg} kg`
+                : `${loc.studio.travelLabel} ${initialBestValue.effRange ? `${initialBestValue.effRange.minCm}–${initialBestValue.effRange.maxCm}` : `${initialBestValue.item.deskHeightMinCm}–${initialBestValue.item.deskHeightMaxCm}`} cm · ${initialBestValue.item.maxLoadKg} kg`}
+            </div>
+          </div>
+          <div class="top3-foot">
+            <div class="top3-price">
+              {initialBestValue.priceLabel}
+              <span>{loc.studio.yrWarrantyTpl.replace('{yr}', String(initialBestValue.item.warrantyYears))}</span>
+            </div>
+            <a
+              href={`/api/go?p=${encodeURIComponent(initialBestValue.dealerSlug)}&q=${encodeURIComponent(initialBestValue.item.slug)}&pos=top3_value`}
+              target="_blank"
+              rel="sponsored nofollow noopener"
+              class="ql-btn ql-btn-primary"
+            >
+              {loc.studio.top3CheckPrice}
+            </a>
+          </div>
+        </article>
+      )}
+    </div>
+  </section>
+
+  <!-- 4. Live 36-Model Hardware Compatibility Board -->
+  <section class="atelier-section embed-hide" id="hardware-board" data-track-sec="hardware-board" aria-label="36-Model Hardware Fit Board">
+    <div class="section-head">
+      <div>
+        <div class="section-kicker">{loc.folioMeta}</div>
+        <h2 class="section-title">{uiStrings.boardTitle}</h2>
+      </div>
+      <div class="section-context" id="eaBoardSummary">
+        {exactInitialCount} / {ERGO_ITEMS.length} {loc.statusBadges.exact} · {loc.sections.regionalNotice}
+      </div>
+    </div>
+
+    <!-- Pinned model banner when ?model=<slug> is present -->
+    <div
+      id="eaPinnedBanner"
+      class="hidden mt-4 px-4 py-2.5 flex items-center justify-between gap-3 flex-wrap"
+      style="border:1px solid var(--accent-mid);background:var(--accent-soft)"
+    >
+      <span class="mono text-[11px]" style="color:var(--ink)">
+        <strong style="color:var(--accent)">{tabLabels.pinnedLabel}:</strong> <span id="eaPinnedName"></span>
+      </span>
+      <button type="button" id="eaClearPin" class="ql-link-btn">{tabLabels.clearPin}</button>
+    </div>
+
+    <div class="board-controls">
+      <div class="board-controls-left">
+        <div class="filter-tabs" role="group" aria-label="Filter Hardware Category">
+          <button type="button" class="filter-tab" data-filter="all" aria-pressed="true">
+            {uiStrings.tabAll} (<span id="eaCntAll">{ERGO_ITEMS.length}</span>)
+          </button>
+          <button type="button" class="filter-tab" data-filter="chair" aria-pressed="false">
+            {uiStrings.tabChairs} (<span id="eaCntChairs">22</span>)
+          </button>
+          <button type="button" class="filter-tab" data-filter="desk" aria-pressed="false">
+            {uiStrings.tabDesks} (<span id="eaCntDesks">14</span>)
+          </button>
+          <button type="button" class="filter-tab" data-filter="exact" aria-pressed="false">
+            {uiStrings.tabExact} (<span id="eaCntExact">{exactInitialCount}</span>)
+          </button>
+        </div>
+
+        <span class="brand-sep board-sort-sep" aria-hidden="true"></span>
+
+        <div class="sort-tabs" role="group" aria-label={loc.studio.sortLabel}>
+          <span class="sort-kicker">{loc.studio.sortLabel}:</span>
+          <button type="button" class="sort-tab" data-sort="flagship" aria-pressed="true">
+            {loc.studio.sortFlagship}
+          </button>
+          <span class="seg-slash" aria-hidden="true">/</span>
+          <button type="button" class="sort-tab" data-sort="price" aria-pressed="false">
+            {loc.studio.sortLowestPrice}
+          </button>
+          <span class="seg-slash" aria-hidden="true">/</span>
+          <button type="button" class="sort-tab" data-sort="load" aria-pressed="false">
+            {loc.studio.sortHighestLoad}
+          </button>
+        </div>
+      </div>
+
+      <input
+        type="search"
+        id="eaGearSearch"
+        name="gear_search"
+        class="board-search"
+        placeholder={uiStrings.searchPlaceholder}
+        aria-label={uiStrings.searchPlaceholder}
+      />
+    </div>
+
+    <div class="ref-list" id="eaBoardList">
+      {initialRows.map(({ item, fit, effRange, primaryDelta, dealerSlug, dealerLabel, priceLabel }, idx) => (
+        <article class="ref-row" data-slug={item.slug} data-category={item.category}>
+          <div class="ref-badge-col">
+            <span class={`fit-badge fit-badge-${fit.status}`}>
+              {fit.status === 'exact'
+                ? loc.statusBadges.exact
+                : fit.status === 'marginal'
+                  ? loc.statusBadges.marginal
+                  : loc.statusBadges.mismatch} · {fit.score}
+            </span>
+            <span class="mono text-[10px] uppercase tracking-[0.12em] mt-1 block" style="color:var(--ink-3)">
+              {String(idx + 1).padStart(2, '0')} · {item.category === 'chair' ? (item.sizeCode && item.sizeCode !== 'Std' ? `${loc.studio.sizeLabel} ${item.sizeCode}` : loc.studio.chairWord) : (item.bifmaCompliant ? loc.statusBadges.bifmaPass : loc.studio.deskWord)}
+            </span>
+          </div>
+
+          <div>
+            <a href={`/gear/${item.slug}/`} class="ref-name">{item.name}</a>
+            <div class="ref-sub">{primaryDelta}</div>
+          </div>
+
+          <div class="ref-arch">
+            {item.category === 'chair' ? (
+              <>
+                <strong>{loc.studio.seatLabel} {item.seatHeightMinCm}–{item.seatHeightMaxCm} cm</strong>
+                <span>{loc.studio.depthShortLabel} {item.seatDepthMinCm === item.seatDepthMaxCm ? `${item.seatDepthMinCm} cm ${loc.studio.fixedSuffix}` : `${item.seatDepthMinCm}–${item.seatDepthMaxCm} cm`} · {item.maxLoadKg} kg</span>
+              </>
+            ) : (
+              <>
+                <strong>{loc.studio.travelLabel} {effRange ? `${effRange.minCm}–${effRange.maxCm}` : `${item.deskHeightMinCm}–${item.deskHeightMaxCm}`} cm</strong>
+                <span>{loc.studio.topLabel} {item.desktopDepthCm} cm · {item.maxLoadKg} kg{item.stageCount ? ` · ${item.stageCount}${loc.studio.stageSuffix}` : ''}</span>
+              </>
+            )}
+          </div>
+
+          <div class="ref-price">
+            {priceLabel}
+            <span>{loc.studio.yrWarrantyTpl.replace('{yr}', String(item.warrantyYears))}</span>
+          </div>
+
+          <div class="ref-actions">
+            <a href={`/gear/${item.slug}/`} class="ql-link-btn">{uiStrings.specPlate}</a>
+            <a
+              href={`/api/go?p=${encodeURIComponent(dealerSlug)}&q=${encodeURIComponent(item.slug)}&pos=studio_board`}
+              target="_blank"
+              rel="sponsored nofollow noopener"
+              class="ql-btn"
+              title={dealerLabel}
+            >
+              {uiStrings.checkPrice}
+            </a>
+          </div>
+        </article>
+      ))}
+    </div>
+
+    <p class="mt-5 text-[11.5px] leading-relaxed" style="color:var(--ink-3)">
+      {loc.sections.dealerDisclaimer}
+    </p>
+  </section>
+
+  <!-- 5. Corporate HR WFH Stipend 1-Page Print Justification Sheet (@media print only) -->
+  <section id="eaStipendSheet" class="stipend-print-sheet" aria-label={loc.studio.stipendTitle}></section>
+</div>
+
+<script type="application/json" id="eaStudioConfig" set:html={JSON.stringify(studioConfig).replace(/</g, '\\u003c')} />
+
+<script is:inline>
+  (function () {
+    var cfgEl = document.getElementById('eaStudioConfig');
+    if (!cfgEl) return;
+    var CFG;
+    try {
+      CFG = JSON.parse(cfgEl.textContent || '{}');
+    } catch (e) {
+      return;
+    }
+
+    var BOUNDS = CFG.bounds;
+    var INVERSE_FACTOR = Number(CFG.inverseFactor) || 0.965;
+    var PRESETS = CFG.presets || [];
+    var MONITORS = CFG.monitors || [];
+    var UI = CFG.ui || {};
+    var CATALOG = CFG.catalog || [];
+
+    var state = {
+      heightCm: BOUNDS.defaultHeightCm,
+      weightKg: Number(CFG.defaultWeightKg) || BOUNDS.defaultWeightKg || 75,
+      shoeCm: typeof CFG.defaultShoeCm === 'number' ? CFG.defaultShoeCm : (UI.lang === 'ja' ? 0 : BOUNDS.defaultShoeCm),
+      proportion: BOUNDS.defaultProportion,
+      monitorInches: BOUNDS.defaultMonitorInches,
+      fixedDeskCm: typeof CFG.defaultFixedDeskCm === 'number' ? CFG.defaultFixedDeskCm : (UI.lang === 'ja' ? 72 : BOUNDS.defaultFixedDeskCm),
+      desktopThicknessCm: typeof CFG.defaultDesktopThicknessCm === 'number' ? CFG.defaultDesktopThicknessCm : (BOUNDS.defaultDesktopThicknessCm || 2.5),
+      unit: 'cm',
+      showFixed: true,
+      viewMode: window.innerWidth <= 820 ? 'seated' : 'dual',
+      filter: 'all',
+      sort: 'flagship',
+      search: '',
+      pinnedModel: '',
+    };
+
+    function tpl(str, vars) {
+      var out = String(str || '');
+      Object.keys(vars || {}).forEach(function (k) {
+        out = out.split('{' + k + '}').join(String(vars[k]));
+      });
+      return out;
+    }
+
+    function statusRank(st) {
+      return st === 'exact' ? 2 : st === 'marginal' ? 1 : 0;
+    }
+
+    function compareScored(a, b, mode) {
+      if (state.pinnedModel) {
+        if (a.item.slug === state.pinnedModel) return -1;
+        if (b.item.slug === state.pinnedModel) return 1;
+      }
+      if (mode === 'price') {
+        return (
+          statusRank(b.fit.status) - statusRank(a.fit.status) ||
+          a.item.priceUsd - b.item.priceUsd ||
+          b.fit.score - a.fit.score
+        );
+      }
+      if (mode === 'load') {
+        return (
+          statusRank(b.fit.status) - statusRank(a.fit.status) ||
+          b.item.maxLoadKg - a.item.maxLoadKg ||
+          b.fit.score - a.fit.score
+        );
+      }
+      return (
+        b.fit.score - a.fit.score ||
+        (b.item.flagshipWeight || 0) - (a.item.flagshipWeight || 0) ||
+        b.item.warrantyYears - a.item.warrantyYears
+      );
+    }
+
+    var previewFired = false;
+    function markLivePreviewOnce() {
+      if (previewFired) return;
+      previewFired = true;
+      try {
+        fetch('/api/track', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ event: 'preview', page: location.pathname }),
+        }).catch(function () {});
+      } catch (e) {}
+    }
+
+    function round1(n) {
+      return Math.round(n * 10) / 10;
+    }
+
+    function clamp(v, lo, hi) {
+      return Math.max(lo, Math.min(hi, v));
+    }
+
+    function cmToIn(cm) {
+      return round1(cm / 2.54);
+    }
+
+    function fmtLen(cm) {
+      if (state.unit === 'in') return cmToIn(cm).toFixed(1) + '"';
+      return round1(cm).toFixed(1) + ' cm';
+    }
+
+    function fmtDelta(cm) {
+      var sign = cm > 0 ? '+' : '';
+      if (state.unit === 'in') return sign + cmToIn(cm).toFixed(1) + '"';
+      return sign + round1(cm).toFixed(1) + ' cm';
+    }
+
+    function fmtHeightImp(cm) {
+      var totalIn = Math.round(cm / 2.54);
+      var ft = Math.floor(totalIn / 12);
+      var inch = totalIn % 12;
+      return ft + "'" + inch + '"';
+    }
+
+    function kgToLb(kg) {
+      return Math.round(kg * 2.20462);
+    }
+
+    function fmtWeight(kg) {
+      if (state.unit === 'in') return kgToLb(kg) + ' lb';
+      return Math.round(kg) + ' kg';
+    }
+
+    function normalizeThickness(val) {
+      var n = Number(val);
+      if (n === 0) return 0;
+      if (n === 1.9 || n === 19) return 1.9;
+      if (n === 3.8 || n === 38) return 3.8;
+      return 2.5;
+    }
+
+    function getEffectiveDeskRange(item, thicknessCm) {
+      var rawMin = item.deskHeightMinCm != null ? item.deskHeightMinCm : 62;
+      var rawMax = item.deskHeightMaxCm != null ? item.deskHeightMaxCm : 125;
+      var basis = item.deskSpecBasis || 'with-25mm-top';
+      var t = Number.isFinite(Number(thicknessCm)) ? Number(thicknessCm) : 2.5;
+      if (basis === 'frame-only') {
+        return { minCm: round1(rawMin + t), maxCm: round1(rawMax + t), includesTop: false };
+      }
+      var delta = t - 2.5;
+      return { minCm: round1(rawMin + delta), maxCm: round1(rawMax + delta), includesTop: true };
+    }
+
+    function computeBio() {
+      var h = clamp(Number(state.heightCm) || 175, BOUNDS.heightMinCm, BOUNDS.heightMaxCm);
+      var w = clamp(Math.round(Number(state.weightKg) || 75), BOUNDS.weightMinKg || 40, BOUNDS.weightMaxKg || 180);
+      var shoe = Number(state.shoeCm) === 0 ? 0 : Number(state.shoeCm) === 3.5 ? 3.5 : 2.5;
+      var prop = state.proportion === 'long-legs' || state.proportion === 'long-torso' ? state.proportion : 'balanced';
+      var mon = MONITORS.find(function (m) { return m.inches === Number(state.monitorInches); }) || MONITORS[1];
+      var fixedDesk = clamp(Number(state.fixedDeskCm) || 74, BOUNDS.fixedDeskMinCm, BOUNDS.fixedDeskMaxCm);
+      var topCm = normalizeThickness(state.desktopThicknessCm);
+
+      var legFactor = prop === 'long-legs' ? 1.035 : prop === 'long-torso' ? INVERSE_FACTOR : 1.0;
+      var torsoFactor = prop === 'long-torso' ? 1.035 : prop === 'long-legs' ? INVERSE_FACTOR : 1.0;
+
+      var effectiveHeightCm = round1(h + shoe);
+      var poplitealHeightCm = round1(h * 0.246 * legFactor + shoe);
+      var rawButtockPoplitealCm = round1(h * 0.285 * legFactor);
+      var buttockPoplitealCm = round1(rawButtockPoplitealCm - 6.0);
+      var sittingElbowRestCm = round1(h * 0.135 * torsoFactor);
+      var sittingElbowCm = round1(poplitealHeightCm + sittingElbowRestCm);
+      var standingElbowCm = round1(h * (0.53 * legFactor + 0.095 * torsoFactor) + shoe);
+      var sittingEyeCm = round1(poplitealHeightCm + h * 0.455 * torsoFactor);
+      var standingEyeCm = round1(h * 0.936 + shoe);
+      var monitorTopBezelSitCm = round1(sittingEyeCm - 2.0);
+      var monitorTopBezelStandCm = round1(standingEyeCm - 2.0);
+      var fixedDeskDeltaCm = round1(fixedDesk - sittingElbowCm);
+      var footrestHeightCm = fixedDeskDeltaCm > 2.5 ? round1(fixedDeskDeltaCm) : 0;
+
+      // True 2D Height x Weight Herman Miller Aeron A/B/C matrix
+      var aeronSize =
+        (h <= 162 && w <= 68) || (h <= 157 && w <= 75)
+          ? 'A'
+          : h >= 183 || w >= 105 || (h >= 178 && w >= 95)
+            ? 'C'
+            : 'B';
+
+      // True 2D Height x Weight Secretlab TITAN Evo S/R/XL matrix
+      var secretlabSize =
+        h <= 169 && w <= 90
+          ? 'S'
+          : h >= 190 || w > 100 || (h >= 181 && w >= 95)
+            ? 'XL'
+            : 'R';
+
+      return {
+        heightCm: h,
+        weightKg: w,
+        shoeCm: shoe,
+        proportion: prop,
+        monitor: mon,
+        fixedDeskCm: fixedDesk,
+        desktopThicknessCm: topCm,
+        effectiveHeightCm: effectiveHeightCm,
+        poplitealHeightCm: poplitealHeightCm,
+        buttockPoplitealCm: buttockPoplitealCm,
+        sittingElbowRestCm: sittingElbowRestCm,
+        sittingElbowCm: sittingElbowCm,
+        standingElbowCm: standingElbowCm,
+        sittingEyeCm: sittingEyeCm,
+        standingEyeCm: standingEyeCm,
+        monitorTopBezelSitCm: monitorTopBezelSitCm,
+        monitorTopBezelStandCm: monitorTopBezelStandCm,
+        viewingDistanceMinCm: mon.viewMinCm,
+        viewingDistanceMaxCm: mon.viewMaxCm,
+        fixedDeskDeltaCm: fixedDeskDeltaCm,
+        footrestHeightCm: footrestHeightCm,
+        needsFootrest: fixedDeskDeltaCm > 3.5,
+        aeronSize: aeronSize,
+        secretlabSize: secretlabSize,
+      };
+    }
+
+    var AERON_SKU_SIZE = {
+      'herman-miller-aeron-a': 'A',
+      'herman-miller-aeron-b': 'B',
+      'herman-miller-aeron-c': 'C',
+    };
+    var AERON_SIZE_RANK = { A: 0, B: 1, C: 2 };
+    var SECRETLAB_SKU_SIZE = {
+      'secretlab-titan-evo-s': 'S',
+      'secretlab-titan-evo-r': 'R',
+      'secretlab-titan-evo-xl': 'XL',
+    };
+    var SECRETLAB_SIZE_RANK = { S: 0, R: 1, XL: 2 };
+
+    function scoreItem(item, bio) {
+      var penalty = 0;
+      var loadExceeded = false;
+      var sizeMismatchCap = null;
+      var sizeMismatchSteps = 0;
+      var matched2dSku = false;
+      var deltas = [];
+      if (item.category === 'chair') {
+        var shMin = item.seatHeightMinCm != null ? item.seatHeightMinCm : 40;
+        var shMax = item.seatHeightMaxCm != null ? item.seatHeightMaxCm : 52;
+        var sdMin = item.seatDepthMinCm != null ? item.seatDepthMinCm : 41;
+        var sdMax = item.seatDepthMaxCm != null ? item.seatDepthMaxCm : 46;
+        var armMin = item.armrestMinCm != null ? item.armrestMinCm : 17;
+        var armMax = item.armrestMaxCm != null ? item.armrestMaxCm : 28;
+        var fhMin = item.fitHeightMinCm != null ? item.fitHeightMinCm : 155;
+        var fhMax = item.fitHeightMaxCm != null ? item.fitHeightMaxCm : 195;
+
+        if (bio.weightKg > item.maxLoadKg) {
+          loadExceeded = true;
+          penalty += 65;
+          deltas.push(tpl(UI.loadExceededTpl || 'Weight {w} exceeds {max} kg load limit', { w: fmtWeight(bio.weightKg), max: item.maxLoadKg }));
+        }
+
+        var aeronSku = AERON_SKU_SIZE[item.slug];
+        if (aeronSku) {
+          if (aeronSku === bio.aeronSize) {
+            matched2dSku = true;
+          } else {
+            sizeMismatchSteps = Math.abs(AERON_SIZE_RANK[aeronSku] - AERON_SIZE_RANK[bio.aeronSize]);
+            var aDir = AERON_SIZE_RANK[aeronSku] < AERON_SIZE_RANK[bio.aeronSize]
+              ? (UI.undersizedWord || 'undersized')
+              : (UI.oversizedWord || 'oversized');
+            penalty += sizeMismatchSteps >= 2 ? 62 : 24;
+            sizeMismatchCap = sizeMismatchSteps >= 2 ? 38 : 62;
+            deltas.push(tpl(
+              UI.sku2dMismatchTpl || '2D Height × Weight matrix recommends {series} Size {rec} ({h} / {w}) — Size {sku} seat width/depth is {dir}',
+              { series: 'Aeron', rec: bio.aeronSize, h: bio.heightCm + ' cm', w: bio.weightKg + ' kg', sku: aeronSku, dir: aDir }
+            ));
+          }
+        }
+
+        var secretlabSku = SECRETLAB_SKU_SIZE[item.slug];
+        if (secretlabSku) {
+          if (secretlabSku === bio.secretlabSize) {
+            matched2dSku = true;
+          } else {
+            sizeMismatchSteps = Math.abs(SECRETLAB_SIZE_RANK[secretlabSku] - SECRETLAB_SIZE_RANK[bio.secretlabSize]);
+            var sDir = SECRETLAB_SIZE_RANK[secretlabSku] < SECRETLAB_SIZE_RANK[bio.secretlabSize]
+              ? (UI.undersizedWord || 'undersized')
+              : (UI.oversizedWord || 'oversized');
+            penalty += sizeMismatchSteps >= 2 ? 62 : 24;
+            sizeMismatchCap = sizeMismatchSteps >= 2 ? 38 : 62;
+            deltas.push(tpl(
+              UI.sku2dMismatchTpl || '2D Height × Weight matrix recommends {series} Size {rec} ({h} / {w}) — Size {sku} seat width/depth is {dir}',
+              { series: 'TITAN Evo', rec: bio.secretlabSize, h: bio.heightCm + ' cm', w: bio.weightKg + ' kg', sku: secretlabSku, dir: sDir }
+            ));
+          }
+        }
+
+        if (bio.poplitealHeightCm < shMin) {
+          var d1 = round1(shMin - bio.poplitealHeightCm);
+          penalty += Math.min(45, Math.round(d1 * 12));
+          deltas.push(tpl(UI.seatMinAboveTpl, { min: fmtLen(shMin), delta: fmtDelta(d1) }));
+        } else if (bio.poplitealHeightCm > shMax) {
+          var d2 = round1(bio.poplitealHeightCm - shMax);
+          penalty += Math.min(45, Math.round(d2 * 12));
+          deltas.push(tpl(UI.seatMaxBelowTpl, { max: fmtLen(shMax), diff: fmtLen(d2) }));
+        } else {
+          deltas.push(tpl(UI.seatClearsTpl, { target: fmtLen(bio.poplitealHeightCm), min: fmtLen(shMin), max: fmtLen(shMax) }));
+        }
+
+        if (bio.buttockPoplitealCm < sdMin - 1.5) {
+          var d3 = round1(sdMin - bio.buttockPoplitealCm);
+          penalty += Math.min(38, Math.round(d3 * 8));
+          deltas.push(tpl(UI.panDepthDeepTpl, { diff: fmtLen(d3) }));
+        } else if (bio.buttockPoplitealCm > sdMax + 2.0) {
+          var d4 = round1(bio.buttockPoplitealCm - sdMax);
+          penalty += Math.min(30, Math.round(d4 * 6));
+          deltas.push(tpl(UI.panDepthShortTpl, { diff: fmtLen(d4) }));
+        }
+
+        if (bio.sittingElbowRestCm < armMin) {
+          penalty += Math.min(18, Math.round((armMin - bio.sittingElbowRestCm) * 6));
+        } else if (bio.sittingElbowRestCm > armMax) {
+          penalty += Math.min(18, Math.round((bio.sittingElbowRestCm - armMax) * 6));
+        }
+
+        if (!matched2dSku) {
+          if (bio.heightCm < fhMin) {
+            penalty += Math.min(25, Math.round(fhMin - bio.heightCm) * 2);
+          } else if (bio.heightCm > fhMax) {
+            penalty += Math.min(25, Math.round(bio.heightCm - fhMax) * 2);
+          }
+        }
+      } else {
+        var eff = getEffectiveDeskRange(item, bio.desktopThicknessCm);
+        var dMin = eff.minCm;
+        var dMax = eff.maxCm;
+        var dDepth = item.desktopDepthCm != null ? item.desktopDepthCm : 75;
+
+        if (bio.sittingElbowCm < dMin) {
+          var ds1 = round1(dMin - bio.sittingElbowCm);
+          penalty += Math.min(50, Math.round(ds1 * 9));
+          deltas.push(tpl(UI.aboveLowStopTpl, { min: fmtLen(dMin), delta: fmtDelta(ds1) }));
+        } else {
+          deltas.push(tpl(UI.clearsLowStopTpl, { target: fmtLen(bio.sittingElbowCm), min: fmtLen(dMin) }));
+        }
+
+        if (bio.standingElbowCm > dMax) {
+          var ds2 = round1(bio.standingElbowCm - dMax);
+          penalty += Math.min(50, Math.round(ds2 * 9));
+          deltas.push(tpl(UI.belowCeilingTpl, { max: fmtLen(dMax), diff: fmtLen(ds2) }));
+        } else {
+          deltas.push(tpl(UI.clearsCeilingTpl, { target: fmtLen(bio.standingElbowCm), max: fmtLen(dMax) }));
+        }
+
+        if (dDepth < bio.viewingDistanceMinCm) {
+          penalty += Math.min(16, Math.round((bio.viewingDistanceMinCm - dDepth) * 2));
+        }
+      }
+
+      var score = Math.max(5, Math.min(100, 100 - penalty));
+      if (sizeMismatchCap !== null) score = Math.min(score, sizeMismatchCap);
+      if (loadExceeded) score = Math.min(score, 35);
+      var status = (loadExceeded || sizeMismatchSteps >= 2) ? 'mismatch' : score >= 82 ? 'exact' : score >= 58 ? 'marginal' : 'mismatch';
+      return { status: status, score: score, primaryDelta: deltas.slice(0, 2).join(' · ') };
+    }
+
+    function svgEl(tag, attrs, text) {
+      var el = document.createElementNS('http://www.w3.org/2000/svg', tag);
+      if (attrs) {
+        Object.keys(attrs).forEach(function (k) {
+          el.setAttribute(k, String(attrs[k]));
+        });
+      }
+      if (text !== undefined) el.textContent = text;
+      return el;
+    }
+
+    function renderGrid(gEl, width, floorY, scale, maxCm) {
+      if (!gEl) return;
+      gEl.innerHTML = '';
+      for (var cm = 20; cm <= maxCm; cm += 20) {
+        var y = round1(floorY - cm * scale);
+        if (y < 22) continue;
+        gEl.appendChild(svgEl('line', {
+          x1: 28,
+          y1: y,
+          x2: width - 24,
+          y2: y,
+          stroke: 'var(--grid-line)',
+          'stroke-width': 1,
+        }));
+        gEl.appendChild(svgEl('text', {
+          x: 28,
+          y: y - 3,
+          fill: 'var(--ink-4)',
+          'font-family': 'var(--font-mono)',
+          'font-size': 8,
+        }, state.unit === 'in' ? Math.round(cm / 2.54) + '"' : cm + 'cm'));
+      }
+    }
+
+    function renderSeatedSvg(bio) {
+      var gridG = document.getElementById('eaSeatedGrid');
+      var scene = document.getElementById('eaSeatedScene');
+      if (!scene) return;
+      var floorY = 320;
+      var S = 1.48;
+      renderGrid(gridG, 560, floorY, S, 180);
+      scene.innerHTML = '';
+
+      var seatY = round1(floorY - bio.poplitealHeightCm * S);
+      var deskY = round1(floorY - bio.sittingElbowCm * S);
+      var eyeY = round1(floorY - bio.sittingEyeCm * S);
+      var bezelY = round1(floorY - bio.monitorTopBezelSitCm * S);
+      var panelH = round1(bio.monitor.panelHeightCm * S);
+      var monBotY = round1(bezelY + panelH);
+      var fixedY = round1(floorY - bio.fixedDeskCm * S);
+
+      var seatPanLen = round1(clamp(bio.buttockPoplitealCm * S * 1.05, 58, 86));
+      var hipX = 164;
+      var kneeX = round1(hipX + seatPanLen);
+      var ankleX = kneeX + 6;
+      var deskLeft = kneeX + 18;
+      var deskWidth = 178;
+      var deskRight = deskLeft + deskWidth;
+      var monX = deskRight - 34;
+      var shoulderX = hipX - 10;
+      var shoulderY = round1(eyeY + (seatY - eyeY) * 0.24);
+      var headX = hipX - 2;
+      var elbowX = shoulderX + 16;
+      var handX = deskLeft + 34;
+
+      // 1. Ergonomic Chair silhouette
+      var chairX = hipX - 8;
+      // Wheelbase + casters
+      scene.appendChild(svgEl('line', { x1: chairX - 30, y1: floorY - 8, x2: chairX + 42, y2: floorY - 8, stroke: 'var(--chair-stroke)', 'stroke-width': 2.2 }));
+      scene.appendChild(svgEl('circle', { cx: chairX - 28, cy: floorY - 4, r: 3.5, fill: 'var(--chair-stroke)' }));
+      scene.appendChild(svgEl('circle', { cx: chairX + 40, cy: floorY - 4, r: 3.5, fill: 'var(--chair-stroke)' }));
+      // Pneumatic cylinder
+      scene.appendChild(svgEl('rect', { x: chairX + 2, y: seatY + 8, width: 7, height: Math.max(12, floorY - 16 - seatY), fill: 'var(--chair-fill)', stroke: 'var(--chair-stroke)', 'stroke-width': 1.2 }));
+      // Seat pan
+      scene.appendChild(svgEl('rect', { x: hipX - 18, y: seatY, width: seatPanLen + 14, height: 8, rx: 3, fill: 'var(--chair-fill)', stroke: 'var(--chair-stroke)', 'stroke-width': 1.4 }));
+      // Curved lumbar backrest
+      var backTopY = round1(shoulderY - 12);
+      scene.appendChild(svgEl('path', {
+        d: 'M ' + (hipX - 16) + ' ' + (seatY + 3) + ' Q ' + (hipX - 30) + ' ' + round1((seatY + backTopY) / 2) + ' ' + (hipX - 22) + ' ' + backTopY,
+        fill: 'none',
+        stroke: 'var(--chair-stroke)',
+        'stroke-width': 4.5,
+        'stroke-linecap': 'round',
+      }));
+      // Armrest pad at elbow
+      scene.appendChild(svgEl('line', { x1: elbowX - 4, y1: seatY + 4, x2: elbowX - 4, y2: deskY + 4, stroke: 'var(--chair-stroke)', 'stroke-width': 1.5 }));
+      scene.appendChild(svgEl('line', { x1: elbowX - 14, y1: deskY + 3, x2: elbowX + 16, y2: deskY + 3, stroke: 'var(--chair-stroke)', 'stroke-width': 3, 'stroke-linecap': 'round' }));
+
+      // 2. Seated Human Silhouette
+      var footY = round1(floorY - bio.shoeCm * S);
+      // Shoe sole block if wearing shoes
+      if (bio.shoeCm > 0) {
+        scene.appendChild(svgEl('rect', { x: ankleX - 4, y: footY, width: 22, height: Math.max(2, floorY - footY), fill: 'var(--human-stroke)', opacity: 0.45 }));
+      }
+      // Foot + Lower leg + Thigh
+      scene.appendChild(svgEl('path', {
+        d: 'M ' + (ankleX + 16) + ' ' + footY + ' L ' + ankleX + ' ' + footY + ' L ' + kneeX + ' ' + (seatY - 3) + ' L ' + hipX + ' ' + (seatY - 4),
+        fill: 'none',
+        stroke: 'var(--human-stroke)',
+        'stroke-width': 8,
+        'stroke-linecap': 'round',
+        'stroke-linejoin': 'round',
+      }));
+      // Torso
+      scene.appendChild(svgEl('line', {
+        x1: hipX,
+        y1: seatY - 6,
+        x2: shoulderX,
+        y2: shoulderY,
+        stroke: 'var(--human-stroke)',
+        'stroke-width': 13,
+        'stroke-linecap': 'round',
+      }));
+      // Arm (shoulder -> elbow -> keyboard)
+      scene.appendChild(svgEl('path', {
+        d: 'M ' + shoulderX + ' ' + (shoulderY + 5) + ' L ' + elbowX + ' ' + (deskY - 3) + ' L ' + handX + ' ' + (deskY - 3),
+        fill: 'none',
+        stroke: 'var(--human-stroke)',
+        'stroke-width': 6,
+        'stroke-linecap': 'round',
+        'stroke-linejoin': 'round',
+      }));
+      // Head + Eye dot
+      scene.appendChild(svgEl('circle', { cx: headX + 4, cy: eyeY - 1, r: 12, fill: 'var(--human-fill)', stroke: 'var(--human-stroke)', 'stroke-width': 1.6 }));
+      scene.appendChild(svgEl('circle', { cx: headX + 13, cy: eyeY, r: 2.3, fill: 'var(--accent)' }));
+
+      // 3. Sightline Cone (Eye -> Monitor 15 deg gaze)
+      scene.appendChild(svgEl('polygon', {
+        points: (headX + 15) + ',' + eyeY + ' ' + (monX - 4) + ',' + bezelY + ' ' + (monX - 4) + ',' + monBotY,
+        fill: 'var(--cone-fill-opt)',
+      }));
+      scene.appendChild(svgEl('line', {
+        x1: headX + 15,
+        y1: eyeY,
+        x2: monX - 4,
+        y2: bezelY,
+        stroke: 'var(--accent)',
+        'stroke-width': 1,
+        'stroke-dasharray': '4 3',
+      }));
+
+      // 4. Adjustable Desk + Keyboard + Monitor
+      // Desk column & foot
+      var colX = deskRight - 54;
+      scene.appendChild(svgEl('rect', { x: colX, y: deskY + 6, width: 14, height: Math.max(10, floorY - 6 - deskY), fill: 'var(--desk-fill)', stroke: 'var(--desk-stroke)', 'stroke-width': 1.2 }));
+      scene.appendChild(svgEl('line', { x1: deskLeft + 18, y1: floorY - 3, x2: deskRight - 10, y2: floorY - 3, stroke: 'var(--desk-stroke)', 'stroke-width': 3.2 }));
+      // Tabletop
+      scene.appendChild(svgEl('rect', { x: deskLeft, y: deskY, width: deskWidth, height: 6.5, fill: 'var(--desk-fill)', stroke: 'var(--desk-stroke)', 'stroke-width': 1.4 }));
+      // Keyboard slab
+      scene.appendChild(svgEl('rect', { x: deskLeft + 24, y: deskY - 3, width: 32, height: 3, fill: 'var(--screen-chassis)' }));
+      // Monitor arm/stand
+      scene.appendChild(svgEl('line', { x1: monX + 6, y1: deskY, x2: monX + 6, y2: round1((bezelY + monBotY) / 2), stroke: 'var(--desk-stroke)', 'stroke-width': 2.4 }));
+      // Monitor chassis
+      scene.appendChild(svgEl('rect', { x: monX - 4, y: bezelY, width: 8, height: panelH, rx: 1.5, fill: 'var(--screen-chassis)', stroke: 'var(--screen-bezel)', 'stroke-width': 1 }));
+
+      // 5. Dashed Ghost Reference Line for Fixed Desk
+      if (state.showFixed) {
+        var delta = bio.fixedDeskDeltaCm;
+        var isAlert = Math.abs(delta) > 2.5;
+        var ghostColor = isAlert ? 'var(--accent)' : 'var(--ink-3)';
+        if (isAlert) {
+          var bandTop = Math.min(fixedY, deskY);
+          var bandH = Math.abs(fixedY - deskY);
+          scene.appendChild(svgEl('rect', {
+            x: deskLeft,
+            y: bandTop,
+            width: deskWidth,
+            height: bandH,
+            fill: 'var(--accent-soft)',
+          }));
+        }
+        scene.appendChild(svgEl('line', {
+          x1: deskLeft - 24,
+          y1: fixedY,
+          x2: deskRight + 16,
+          y2: fixedY,
+          stroke: ghostColor,
+          'stroke-width': isAlert ? 1.5 : 1,
+          'stroke-dasharray': '5 4',
+        }));
+        var tagText = (UI.svgFixed || 'FIXED') + ' ' + fmtLen(bio.fixedDeskCm) + ' (' + fmtDelta(delta) + (delta > 2.5 ? ' ' + UI.tooHigh : delta < -2.5 ? ' ' + UI.tooLow : '') + ')';
+        scene.appendChild(svgEl('text', {
+          x: deskLeft - 22,
+          y: fixedY - 5,
+          fill: ghostColor,
+          'font-family': 'var(--font-mono)',
+          'font-size': 8.5,
+          'font-weight': isAlert ? '600' : '400',
+        }, UI.lang === 'ja' ? tagText : tagText.toUpperCase()));
+      }
+
+      // 6. Architectural Dimension Callouts
+      // Left rail: Seat Height
+      scene.appendChild(svgEl('line', { x1: 72, y1: seatY, x2: 72, y2: floorY, stroke: 'var(--ink-3)', 'stroke-width': 0.9 }));
+      scene.appendChild(svgEl('line', { x1: 68, y1: seatY, x2: hipX - 24, y2: seatY, stroke: 'var(--hairline-strong)', 'stroke-width': 0.8, 'stroke-dasharray': '2 3' }));
+      scene.appendChild(svgEl('text', { x: 76, y: round1((seatY + floorY) / 2), fill: 'var(--ink)', 'font-family': 'var(--font-mono)', 'font-size': 9 }, (UI.svgSeat || 'SEAT') + ' ' + fmtLen(bio.poplitealHeightCm)));
+
+      // Right rail: Desk & Top Bezel
+      var railX = deskRight + 24;
+      scene.appendChild(svgEl('line', { x1: deskRight + 4, y1: deskY, x2: railX + 6, y2: deskY, stroke: 'var(--ink-2)', 'stroke-width': 0.9 }));
+      scene.appendChild(svgEl('text', { x: railX + 8, y: deskY + 3, fill: 'var(--ink)', 'font-family': 'var(--font-mono)', 'font-size': 9, 'font-weight': '600' }, fmtLen(bio.sittingElbowCm)));
+      scene.appendChild(svgEl('text', { x: railX + 8, y: deskY + 13, fill: 'var(--ink-3)', 'font-family': 'var(--font-mono)', 'font-size': 7.5 }, UI.svgSitDesk || 'SIT DESK'));
+
+      scene.appendChild(svgEl('line', { x1: monX + 6, y1: bezelY, x2: railX + 6, y2: bezelY, stroke: 'var(--accent)', 'stroke-width': 0.9, 'stroke-dasharray': '2 2' }));
+      scene.appendChild(svgEl('text', { x: railX + 8, y: bezelY + 3, fill: 'var(--accent)', 'font-family': 'var(--font-mono)', 'font-size': 9, 'font-weight': '600' }, fmtLen(bio.monitorTopBezelSitCm)));
+      scene.appendChild(svgEl('text', { x: railX + 8, y: bezelY + 13, fill: 'var(--ink-3)', 'font-family': 'var(--font-mono)', 'font-size': 7.5 }, UI.svgTopBezel || 'TOP BEZEL'));
+
+      // Viewing distance bracket above sightline
+      var arcY = Math.max(30, bezelY - 22);
+      scene.appendChild(svgEl('line', { x1: headX + 14, y1: arcY, x2: monX - 4, y2: arcY, stroke: 'var(--hairline-strong)', 'stroke-width': 0.9 }));
+      scene.appendChild(svgEl('text', {
+        x: round1((headX + 14 + monX - 4) / 2),
+        y: arcY - 5,
+        'text-anchor': 'middle',
+        fill: 'var(--ink-2)',
+        'font-family': 'var(--font-mono)',
+        'font-size': 8.5,
+      }, bio.monitor.inches + '" · ' + fmtLen(bio.viewingDistanceMinCm) + '–' + fmtLen(bio.viewingDistanceMaxCm)));
+    }
+
+    function renderStandingSvg(bio) {
+      var gridG = document.getElementById('eaStandingGrid');
+      var scene = document.getElementById('eaStandingScene');
+      if (!scene) return;
+      var floorY = 320;
+      var S = 1.32;
+      renderGrid(gridG, 420, floorY, S, 200);
+      scene.innerHTML = '';
+
+      var deskY = round1(floorY - bio.standingElbowCm * S);
+      var eyeY = round1(floorY - bio.standingEyeCm * S);
+      var topHeadY = round1(floorY - bio.effectiveHeightCm * S);
+      var bezelY = round1(floorY - bio.monitorTopBezelStandCm * S);
+      var panelH = round1(bio.monitor.panelHeightCm * S);
+      var monBotY = round1(bezelY + panelH);
+      var hipY = round1(floorY - bio.effectiveHeightCm * 0.52 * S);
+      var shoulderY = round1(eyeY + 24);
+
+      var bodyX = 122;
+      var deskLeft = 176;
+      var deskW = 148;
+      var deskRight = deskLeft + deskW;
+      var monX = deskRight - 26;
+
+      // Standing Human Silhouette
+      var footY = round1(floorY - bio.shoeCm * S);
+      if (bio.shoeCm > 0) {
+        scene.appendChild(svgEl('rect', { x: bodyX - 8, y: footY, width: 20, height: Math.max(2, floorY - footY), fill: 'var(--human-stroke)', opacity: 0.45 }));
+      }
+      // Legs
+      scene.appendChild(svgEl('line', { x1: bodyX, y1: footY, x2: bodyX, y2: hipY, stroke: 'var(--human-stroke)', 'stroke-width': 9, 'stroke-linecap': 'round' }));
+      // Torso
+      scene.appendChild(svgEl('line', { x1: bodyX, y1: hipY, x2: bodyX, y2: shoulderY, stroke: 'var(--human-stroke)', 'stroke-width': 12, 'stroke-linecap': 'round' }));
+      // Arm to standing desk
+      scene.appendChild(svgEl('path', {
+        d: 'M ' + (bodyX + 2) + ' ' + (shoulderY + 5) + ' L ' + (bodyX + 12) + ' ' + (deskY - 3) + ' L ' + (deskLeft + 30) + ' ' + (deskY - 3),
+        fill: 'none',
+        stroke: 'var(--human-stroke)',
+        'stroke-width': 5.5,
+        'stroke-linecap': 'round',
+        'stroke-linejoin': 'round',
+      }));
+      // Head + Eye
+      scene.appendChild(svgEl('circle', { cx: bodyX + 2, cy: Math.max(24, eyeY - 1), r: 10.5, fill: 'var(--human-fill)', stroke: 'var(--human-stroke)', 'stroke-width': 1.5 }));
+      scene.appendChild(svgEl('circle', { cx: bodyX + 10, cy: eyeY, r: 2.2, fill: 'var(--accent)' }));
+
+      // Sightline
+      scene.appendChild(svgEl('polygon', {
+        points: (bodyX + 12) + ',' + eyeY + ' ' + (monX - 3) + ',' + bezelY + ' ' + (monX - 3) + ',' + monBotY,
+        fill: 'var(--cone-fill-opt)',
+      }));
+      scene.appendChild(svgEl('line', {
+        x1: bodyX + 12,
+        y1: eyeY,
+        x2: monX - 3,
+        y2: bezelY,
+        stroke: 'var(--accent)',
+        'stroke-width': 1,
+        'stroke-dasharray': '4 3',
+      }));
+
+      // Extended 3-Stage Standing Desk
+      var colX = deskRight - 46;
+      scene.appendChild(svgEl('rect', { x: colX, y: deskY + 6, width: 13, height: Math.max(12, floorY - 6 - deskY), fill: 'var(--desk-fill)', stroke: 'var(--desk-stroke)', 'stroke-width': 1.2 }));
+      scene.appendChild(svgEl('line', { x1: deskLeft + 14, y1: floorY - 3, x2: deskRight - 8, y2: floorY - 3, stroke: 'var(--desk-stroke)', 'stroke-width': 3 }));
+      scene.appendChild(svgEl('rect', { x: deskLeft, y: deskY, width: deskW, height: 6, fill: 'var(--desk-fill)', stroke: 'var(--desk-stroke)', 'stroke-width': 1.4 }));
+      scene.appendChild(svgEl('rect', { x: deskLeft + 20, y: deskY - 2.5, width: 28, height: 2.5, fill: 'var(--screen-chassis)' }));
+      scene.appendChild(svgEl('line', { x1: monX + 4, y1: deskY, x2: monX + 4, y2: round1((bezelY + monBotY) / 2), stroke: 'var(--desk-stroke)', 'stroke-width': 2.2 }));
+      scene.appendChild(svgEl('rect', { x: monX - 3, y: bezelY, width: 7, height: panelH, rx: 1.5, fill: 'var(--screen-chassis)', stroke: 'var(--screen-bezel)', 'stroke-width': 1 }));
+
+      // 123 cm ceiling warning line for tall standers
+      if (bio.standingElbowCm > 121) {
+        var ceilY = round1(floorY - 123 * S);
+        var maxValStr = state.unit === 'in' ? '48.4"' : '123 CM';
+        scene.appendChild(svgEl('line', { x1: deskLeft - 12, y1: ceilY, x2: deskRight + 8, y2: ceilY, stroke: 'var(--accent)', 'stroke-width': 1.2, 'stroke-dasharray': '4 3' }));
+        scene.appendChild(svgEl('text', { x: deskLeft - 10, y: ceilY + 11, fill: 'var(--accent)', 'font-family': 'var(--font-mono)', 'font-size': 8 }, tpl(UI.svgStdMaxTpl, { val: maxValStr })));
+      }
+
+      // Dimension callouts
+      var rx = deskRight + 14;
+      scene.appendChild(svgEl('line', { x1: deskRight + 2, y1: deskY, x2: rx + 6, y2: deskY, stroke: 'var(--ink-2)', 'stroke-width': 0.9 }));
+      scene.appendChild(svgEl('text', { x: rx + 8, y: deskY + 3, fill: 'var(--ink)', 'font-family': 'var(--font-mono)', 'font-size': 9, 'font-weight': '600' }, fmtLen(bio.standingElbowCm)));
+      scene.appendChild(svgEl('text', { x: rx + 8, y: deskY + 13, fill: 'var(--ink-3)', 'font-family': 'var(--font-mono)', 'font-size': 7.5 }, UI.svgStandDesk || 'STAND DESK'));
+
+      scene.appendChild(svgEl('line', { x1: monX + 4, y1: bezelY, x2: rx + 6, y2: bezelY, stroke: 'var(--accent)', 'stroke-width': 0.9, 'stroke-dasharray': '2 2' }));
+      scene.appendChild(svgEl('text', { x: rx + 8, y: bezelY + 3, fill: 'var(--accent)', 'font-family': 'var(--font-mono)', 'font-size': 9, 'font-weight': '600' }, fmtLen(bio.monitorTopBezelStandCm)));
+      scene.appendChild(svgEl('text', { x: rx + 8, y: bezelY + 13, fill: 'var(--ink-3)', 'font-family': 'var(--font-mono)', 'font-size': 7.5 }, UI.svgTopBezel || 'TOP BEZEL'));
+
+      // Stature tick on left
+      scene.appendChild(svgEl('text', { x: 46, y: Math.max(24, topHeadY + 4), fill: 'var(--ink-3)', 'font-family': 'var(--font-mono)', 'font-size': 8.5 }, fmtLen(bio.effectiveHeightCm)));
+    }
+
+    function renderBoard(bio) {
+      var listEl = document.getElementById('eaBoardList');
+      if (!listEl) return;
+
+      var scored = CATALOG.map(function (item) {
+        return { item: item, fit: scoreItem(item, bio) };
+      }).sort(function (a, b) {
+        return compareScored(a, b, state.sort);
+      });
+
+      var exactCount = scored.filter(function (x) { return x.fit.status === 'exact'; }).length;
+      var cntExact = document.getElementById('eaCntExact');
+      if (cntExact) cntExact.textContent = String(exactCount);
+      var sumEl = document.getElementById('eaBoardSummary');
+      if (sumEl) {
+        sumEl.textContent = exactCount + ' / ' + CATALOG.length + ' ' + UI.badgeExact + ' · ' + fmtLen(bio.heightCm) + ' (' + fmtHeightImp(bio.heightCm) + ')';
+      }
+
+      var pinBanner = document.getElementById('eaPinnedBanner');
+      var pinName = document.getElementById('eaPinnedName');
+      var pinnedObj = state.pinnedModel ? scored.find(function (x) { return x.item.slug === state.pinnedModel; }) : null;
+      if (pinBanner && pinName) {
+        if (pinnedObj) {
+          pinBanner.classList.remove('hidden');
+          pinName.textContent = pinnedObj.item.name + ' (' + pinnedObj.fit.score + '/100)';
+        } else {
+          pinBanner.classList.add('hidden');
+        }
+      }
+
+      var q = state.search.trim().toLowerCase();
+      var visible = scored.filter(function (row) {
+        if (state.filter === 'chair' && row.item.category !== 'chair') return false;
+        if (state.filter === 'desk' && row.item.category !== 'desk') return false;
+        if (state.filter === 'exact' && row.fit.status !== 'exact') return false;
+        if (q) {
+          var hay = (row.item.name + ' ' + row.item.brand + ' ' + row.item.slug + ' ' + row.item.category).toLowerCase();
+          if (hay.indexOf(q) === -1) return false;
+        }
+        return true;
+      });
+
+      var frag = document.createDocumentFragment();
+      visible.forEach(function (row, idx) {
+        var it = row.item;
+        var fit = row.fit;
+        var art = document.createElement('article');
+        art.className = 'ref-row' + (state.pinnedModel && it.slug === state.pinnedModel ? ' is-pinned' : '');
+        art.setAttribute('data-slug', it.slug);
+        art.setAttribute('data-category', it.category);
+
+        var badgeCol = document.createElement('div');
+        badgeCol.className = 'ref-badge-col';
+        var badge = document.createElement('span');
+        badge.className = 'fit-badge fit-badge-' + fit.status;
+        var statusTxt = fit.status === 'exact' ? UI.badgeExact : fit.status === 'marginal' ? UI.badgeMarginal : UI.badgeMismatch;
+        badge.textContent = statusTxt + ' · ' + fit.score;
+        var idxSpan = document.createElement('span');
+        idxSpan.className = 'mono text-[10px] uppercase tracking-[0.12em] mt-1 block';
+        idxSpan.style.color = 'var(--ink-3)';
+        var catTag = it.category === 'chair'
+          ? (it.sizeCode && it.sizeCode !== 'Std' ? (UI.sizeLabel || 'Size') + ' ' + it.sizeCode : (UI.chairWord || UI.tabChairs))
+          : (it.bifmaCompliant ? UI.badgeBifmaPass : (UI.deskWord || UI.tabDesks));
+        idxSpan.textContent = String(idx + 1).padStart(2, '0') + ' · ' + catTag;
+        badgeCol.appendChild(badge);
+        badgeCol.appendChild(idxSpan);
+
+        var nameCol = document.createElement('div');
+        var specHref = '/gear/' + encodeURIComponent(it.slug) + '/';
+        var nameLink = document.createElement('a');
+        nameLink.className = 'ref-name';
+        nameLink.setAttribute('href', specHref);
+        nameLink.textContent = it.name;
+        var subDiv = document.createElement('div');
+        subDiv.className = 'ref-sub';
+        subDiv.textContent = fit.primaryDelta;
+        nameCol.appendChild(nameLink);
+        nameCol.appendChild(subDiv);
+
+        var archCol = document.createElement('div');
+        archCol.className = 'ref-arch';
+        var archStrong = document.createElement('strong');
+        var archSpan = document.createElement('span');
+        if (it.category === 'chair') {
+          archStrong.textContent = (UI.seatLabel || 'Seat') + ' ' + fmtLen(it.seatHeightMinCm) + '–' + fmtLen(it.seatHeightMaxCm);
+          var depthStr = it.seatDepthMinCm === it.seatDepthMaxCm
+            ? fmtLen(it.seatDepthMinCm) + ' ' + (UI.fixedSuffix || 'fixed')
+            : fmtLen(it.seatDepthMinCm) + '–' + fmtLen(it.seatDepthMaxCm);
+          archSpan.textContent = (UI.depthShortLabel || 'Depth') + ' ' + depthStr + ' · ' + it.maxLoadKg + ' kg';
+        } else {
+          var effD = getEffectiveDeskRange(it, bio.desktopThicknessCm);
+          archStrong.textContent = (UI.travelLabel || 'Travel') + ' ' + fmtLen(effD.minCm) + '–' + fmtLen(effD.maxCm);
+          var stagePart = it.stageCount ? ' · ' + it.stageCount + (UI.stageSuffix || '-stage') : '';
+          archSpan.textContent = (UI.topLabel || 'Top') + ' ' + fmtLen(it.desktopDepthCm) + ' · ' + it.maxLoadKg + ' kg' + stagePart;
+        }
+        archCol.appendChild(archStrong);
+        archCol.appendChild(archSpan);
+
+        var priceCol = document.createElement('div');
+        priceCol.className = 'ref-price';
+        priceCol.textContent = it.priceLabel;
+        var wSpan = document.createElement('span');
+        wSpan.textContent = tpl(UI.yrWarrantyTpl, { yr: it.warrantyYears });
+        priceCol.appendChild(wSpan);
+
+        var actCol = document.createElement('div');
+        actCol.className = 'ref-actions';
+        var specBtn = document.createElement('a');
+        specBtn.className = 'ql-link-btn';
+        specBtn.setAttribute('href', specHref);
+        specBtn.textContent = UI.specPlate;
+        var goBtn = document.createElement('a');
+        goBtn.className = 'ql-btn';
+        goBtn.setAttribute('href', '/api/go?p=' + encodeURIComponent(it.dealerSlug) + '&q=' + encodeURIComponent(it.slug) + '&pos=studio_board');
+        goBtn.setAttribute('target', '_blank');
+        goBtn.setAttribute('rel', 'sponsored nofollow noopener');
+        goBtn.setAttribute('title', it.dealerLabel);
+        goBtn.textContent = UI.checkPrice;
+        actCol.appendChild(specBtn);
+        actCol.appendChild(goBtn);
+
+        art.appendChild(badgeCol);
+        art.appendChild(nameCol);
+        art.appendChild(archCol);
+        art.appendChild(priceCol);
+        art.appendChild(actCol);
+        frag.appendChild(art);
+      });
+
+      if (!visible.length) {
+        var emptyDiv = document.createElement('div');
+        emptyDiv.className = 'py-8 text-center mono text-xs';
+        emptyDiv.style.color = 'var(--ink-3)';
+        emptyDiv.textContent = UI.noMatches || 'No hardware models match this filter.';
+        frag.appendChild(emptyDiv);
+      }
+
+      listEl.innerHTML = '';
+      listEl.appendChild(frag);
+      return scored;
+    }
+
+    function renderTop3(bio, scored) {
+      var grid = document.getElementById('eaTop3Grid');
+      if (!grid) return;
+
+      var flagshipSorted = scored.slice().sort(function (a, b) {
+        return compareScored(a, b, 'flagship');
+      });
+      var topChair = flagshipSorted.find(function (x) { return x.item.category === 'chair'; });
+      var topDesk = flagshipSorted.find(function (x) { return x.item.category === 'desk'; });
+
+      var bestValue = flagshipSorted
+        .filter(function (x) {
+          return (
+            x.fit.status === 'exact' &&
+            (!topChair || x.item.slug !== topChair.item.slug) &&
+            (!topDesk || x.item.slug !== topDesk.item.slug)
+          );
+        })
+        .sort(function (a, b) {
+          return a.item.priceUsd - b.item.priceUsd || b.fit.score - a.fit.score;
+        })[0] ||
+        flagshipSorted.find(function (x) {
+          return (!topChair || x.item.slug !== topChair.item.slug) && (!topDesk || x.item.slug !== topDesk.item.slug);
+        });
+
+      function makePickCard(row, tagLabel, posParam) {
+        var it = row.item;
+        var fit = row.fit;
+        var card = document.createElement('article');
+        card.className = 'top3-card';
+
+        var topWrap = document.createElement('div');
+        var head = document.createElement('div');
+        head.className = 'top3-card-head';
+        var tag = document.createElement('span');
+        tag.className = 'top3-tag';
+        tag.textContent = tagLabel;
+        var badge = document.createElement('span');
+        badge.className = 'fit-badge fit-badge-' + fit.status;
+        var stTxt = fit.status === 'exact' ? UI.badgeExact : fit.status === 'marginal' ? UI.badgeMarginal : UI.badgeMismatch;
+        badge.textContent = stTxt + ' · ' + fit.score;
+        head.appendChild(tag);
+        head.appendChild(badge);
+
+        var nameLink = document.createElement('a');
+        nameLink.className = 'top3-name';
+        nameLink.setAttribute('href', '/gear/' + encodeURIComponent(it.slug) + '/');
+        nameLink.textContent = it.name;
+
+        var meta = document.createElement('div');
+        meta.className = 'top3-meta';
+        meta.textContent = fit.primaryDelta;
+
+        var spec = document.createElement('div');
+        spec.className = 'top3-spec-line';
+        if (it.category === 'chair') {
+          spec.textContent = (UI.seatLabel || 'Seat') + ' ' + fmtLen(it.seatHeightMinCm) + '–' + fmtLen(it.seatHeightMaxCm) + ' · ' + it.maxLoadKg + ' kg';
+        } else {
+          var eff = getEffectiveDeskRange(it, bio.desktopThicknessCm);
+          spec.textContent = (UI.travelLabel || 'Travel') + ' ' + fmtLen(eff.minCm) + '–' + fmtLen(eff.maxCm) + ' · ' + it.maxLoadKg + ' kg';
+        }
+
+        topWrap.appendChild(head);
+        topWrap.appendChild(nameLink);
+        topWrap.appendChild(meta);
+        topWrap.appendChild(spec);
+
+        var foot = document.createElement('div');
+        foot.className = 'top3-foot';
+        var price = document.createElement('div');
+        price.className = 'top3-price';
+        price.textContent = it.priceLabel;
+        var war = document.createElement('span');
+        war.textContent = tpl(UI.yrWarrantyTpl, { yr: it.warrantyYears });
+        price.appendChild(war);
+
+        var cta = document.createElement('a');
+        cta.className = 'ql-btn ql-btn-primary';
+        cta.setAttribute('href', '/api/go?p=' + encodeURIComponent(it.dealerSlug) + '&q=' + encodeURIComponent(it.slug) + '&pos=' + posParam);
+        cta.setAttribute('target', '_blank');
+        cta.setAttribute('rel', 'sponsored nofollow noopener');
+        cta.setAttribute('title', it.dealerLabel);
+        cta.textContent = UI.top3CheckPrice || UI.checkPrice;
+
+        foot.appendChild(price);
+        foot.appendChild(cta);
+        card.appendChild(topWrap);
+        card.appendChild(foot);
+        return card;
+      }
+
+      var frag = document.createDocumentFragment();
+      if (topChair) frag.appendChild(makePickCard(topChair, UI.top3ChairTag || '#1 Exact-Fit Chair', 'top3_chair'));
+      if (topDesk) frag.appendChild(makePickCard(topDesk, UI.top3DeskTag || '#1 Exact-Fit Standing Desk', 'top3_desk'));
+
+      if (bio.fixedDeskDeltaCm > 2.5) {
+        var fixCard = document.createElement('article');
+        fixCard.className = 'top3-card top3-card-accent';
+        var fTop = document.createElement('div');
+        var fHead = document.createElement('div');
+        fHead.className = 'top3-card-head';
+        var fTag = document.createElement('span');
+        fTag.className = 'top3-tag';
+        fTag.textContent = UI.top3FixTag || '#3 Shrug-Tax Fix';
+        var fBadge = document.createElement('span');
+        fBadge.className = 'fit-badge fit-badge-marginal';
+        fBadge.textContent = fmtDelta(bio.fixedDeskDeltaCm);
+        fHead.appendChild(fTag);
+        fHead.appendChild(fBadge);
+
+        var fTitle = document.createElement('div');
+        fTitle.className = 'top3-name';
+        fTitle.textContent = UI.top3FixTitle || 'Ergotron LX / HX Monitor Arm + Footrest';
+
+        var fMeta = document.createElement('div');
+        fMeta.className = 'top3-meta';
+        fMeta.textContent = tpl(UI.top3FixSubTpl, {
+          delta: fmtLen(bio.fixedDeskDeltaCm),
+          bezel: fmtLen(bio.monitorTopBezelSitCm),
+        });
+
+        var fSpec = document.createElement('div');
+        fSpec.className = 'top3-spec-line';
+        fSpec.textContent = UI.top3FixBadge || '10-Yr Constant Force · ISO 9241-5';
+
+        fTop.appendChild(fHead);
+        fTop.appendChild(fTitle);
+        fTop.appendChild(fMeta);
+        fTop.appendChild(fSpec);
+
+        var fFoot = document.createElement('div');
+        fFoot.className = 'top3-foot';
+        var fPrice = document.createElement('div');
+        fPrice.className = 'top3-price';
+        fPrice.textContent = tpl(UI.footrestNeededTpl, { val: fmtLen(bio.fixedDeskDeltaCm) });
+        var fSub = document.createElement('span');
+        fSub.textContent = 'ISO 9241-5 · BIFMA G1-2013';
+        fPrice.appendChild(fSub);
+
+        var fCta = document.createElement('a');
+        fCta.className = 'ql-btn ql-btn-primary';
+        fCta.setAttribute('href', '/api/go?p=ergotron&q=monitor-arm&pos=top3_accessory');
+        fCta.setAttribute('target', '_blank');
+        fCta.setAttribute('rel', 'sponsored nofollow noopener');
+        fCta.textContent = UI.top3FixCta || 'View Ergotron Arms →';
+
+        fFoot.appendChild(fPrice);
+        fFoot.appendChild(fCta);
+        fixCard.appendChild(fTop);
+        fixCard.appendChild(fFoot);
+        frag.appendChild(fixCard);
+      } else if (bestValue) {
+        frag.appendChild(makePickCard(bestValue, UI.top3ValueTag || '#3 Best-Value Exact-Fit', 'top3_value'));
+      }
+
+      grid.innerHTML = '';
+      grid.appendChild(frag);
+    }
+
+    function renderStipendSheet(bio, scored) {
+      var sheet = document.getElementById('eaStipendSheet');
+      if (!sheet) return;
+      var flagship = scored.slice().sort(function (a, b) { return compareScored(a, b, 'flagship'); });
+      var topChairs = flagship.filter(function (x) { return x.item.category === 'chair'; }).slice(0, 2);
+      var topDesks = flagship.filter(function (x) { return x.item.category === 'desk'; }).slice(0, 2);
+      var todayStr = new Date().toISOString().slice(0, 10);
+      var propTxt = (UI.proportions && UI.proportions[bio.proportion]) || bio.proportion;
+      var topLabel = Math.round(bio.desktopThicknessCm * 10) + ' mm';
+
+      function esc(s) {
+        return String(s == null ? '' : s)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      var rowsHtml = topChairs.concat(topDesks).map(function (r) {
+        var it = r.item;
+        var rangeStr = it.category === 'chair'
+          ? (UI.seatLabel || 'Seat') + ' ' + it.seatHeightMinCm + '–' + it.seatHeightMaxCm + ' cm · ' + it.maxLoadKg + ' kg'
+          : (function () {
+              var eff = getEffectiveDeskRange(it, bio.desktopThicknessCm);
+              return (UI.travelLabel || 'Travel') + ' ' + eff.minCm + '–' + eff.maxCm + ' cm (' + topLabel + ') · ' + it.maxLoadKg + ' kg';
+            })();
+        return (
+          '<tr>' +
+          '<td><strong>' + esc(it.name) + '</strong></td>' +
+          '<td>' + esc(it.category === 'chair' ? (UI.chairWord || 'Chair') : (UI.deskWord || 'Desk')) + '</td>' +
+          '<td>' + esc(r.fit.score + '/100') + '</td>' +
+          '<td>' + esc(rangeStr) + '</td>' +
+          '<td>' + esc(it.priceLabel + ' · ' + tpl(UI.yrWarrantyTpl, { yr: it.warrantyYears })) + '</td>' +
+          '</tr>'
+        );
+      }).join('');
+
+      var deltaNote = bio.fixedDeskDeltaCm > 2.5
+        ? fmtLen(bio.fixedDeskCm) + ' (' + fmtDelta(bio.fixedDeskDeltaCm) + ' ' + UI.tooHigh + ') — ' + tpl(UI.footrestNeededTpl, { val: fmtLen(bio.fixedDeskDeltaCm) })
+        : fmtLen(bio.fixedDeskCm) + ' (' + fmtDelta(bio.fixedDeskDeltaCm) + ' ' + UI.neutral + ')';
+
+      sheet.innerHTML =
+        '<div class="stipend-print-head">' +
+          '<div>' +
+            '<div style="font-family:var(--font-mono);font-size:8.5pt;letter-spacing:0.12em;text-transform:uppercase;color:#A84422">' + esc(UI.stipendKicker) + '</div>' +
+            '<h2 style="font-family:var(--font-serif);font-size:20pt;margin:4px 0 0">' + esc(UI.stipendTitle) + '</h2>' +
+          '</div>' +
+          '<div style="font-family:var(--font-mono);font-size:8.5pt;text-align:right;color:#555">' +
+            '<div>ERGOATLAS.COM</div><div>' + esc(todayStr) + '</div>' +
+          '</div>' +
+        '</div>' +
+        '<h2 style="font-family:var(--font-mono);font-size:9pt;text-transform:uppercase;letter-spacing:0.1em;margin:10px 0 4px">' + esc(UI.stipendProfileHeading) + '</h2>' +
+        '<p style="font-size:9.5pt;margin:0 0 10px">' +
+          esc(bio.heightCm + ' cm (' + fmtHeightImp(bio.heightCm) + ') · ' + bio.weightKg + ' kg (' + kgToLb(bio.weightKg) + ' lb) · +' + bio.shoeCm + ' cm · ' + propTxt + ' · ' + bio.monitor.inches + '" · ' + topLabel + ' · Aeron ' + bio.aeronSize + ' / TITAN Evo ' + bio.secretlabSize) +
+        '</p>' +
+        '<h2 style="font-family:var(--font-mono);font-size:9pt;text-transform:uppercase;letter-spacing:0.1em;margin:10px 0 4px">' + esc(UI.stipendTargetsHeading) + '</h2>' +
+        '<div class="stipend-print-grid">' +
+          '<div class="stipend-print-box"><div style="font-size:8pt;color:#555">' + esc(UI.bpSeatHeight) + '</div><div style="font-size:14pt;font-weight:600">' + esc(bio.poplitealHeightCm + ' cm (' + cmToIn(bio.poplitealHeightCm) + '")') + '</div></div>' +
+          '<div class="stipend-print-box"><div style="font-size:8pt;color:#555">' + esc(UI.bpSeatDepth) + '</div><div style="font-size:14pt;font-weight:600">' + esc(bio.buttockPoplitealCm + ' cm (' + cmToIn(bio.buttockPoplitealCm) + '")') + '</div></div>' +
+          '<div class="stipend-print-box"><div style="font-size:8pt;color:#555">' + esc(UI.bpSeatedDesk) + '</div><div style="font-size:14pt;font-weight:600">' + esc(bio.sittingElbowCm + ' cm (' + cmToIn(bio.sittingElbowCm) + '")') + '</div></div>' +
+          '<div class="stipend-print-box"><div style="font-size:8pt;color:#555">' + esc(UI.bpStandingDesk) + '</div><div style="font-size:14pt;font-weight:600">' + esc(bio.standingElbowCm + ' cm (' + cmToIn(bio.standingElbowCm) + '")') + '</div></div>' +
+          '<div class="stipend-print-box"><div style="font-size:8pt;color:#555">' + esc(UI.bpTopBezel) + '</div><div style="font-size:14pt;font-weight:600">' + esc(bio.monitorTopBezelSitCm + ' cm (' + cmToIn(bio.monitorTopBezelSitCm) + '")') + '</div></div>' +
+          '<div class="stipend-print-box"><div style="font-size:8pt;color:#555">' + esc(UI.bpViewDist) + '</div><div style="font-size:14pt;font-weight:600">' + esc(bio.viewingDistanceMinCm + '–' + bio.viewingDistanceMaxCm + ' cm') + '</div></div>' +
+        '</div>' +
+        '<h2 style="font-family:var(--font-mono);font-size:9pt;text-transform:uppercase;letter-spacing:0.1em;margin:10px 0 4px">' + esc(UI.stipendRiskHeading) + '</h2>' +
+        '<p style="font-size:9.5pt;margin:0 0 10px">' + esc(deltaNote) + '</p>' +
+        '<h2 style="font-family:var(--font-mono);font-size:9pt;text-transform:uppercase;letter-spacing:0.1em;margin:10px 0 4px">' + esc(UI.stipendHardwareHeading) + '</h2>' +
+        '<table class="stipend-print-table"><thead><tr><th>Model</th><th>Type</th><th>Fit</th><th>Verified Range</th><th>MSRP & Warranty</th></tr></thead><tbody>' + rowsHtml + '</tbody></table>' +
+        '<p style="font-size:8pt;color:#555;margin-top:10px">' + esc(UI.stipendStandardsNote) + '</p>' +
+        '<p style="font-size:7.5pt;color:#666;margin-top:4px">' + esc(UI.medicalDisclaimer) + '</p>';
+    }
+
+    function syncUrl() {
+      try {
+        var u = new URL(location.href);
+        u.searchParams.set('h', String(state.heightCm));
+        u.searchParams.set('w', String(state.weightKg));
+        u.searchParams.set('shoe', String(state.shoeCm));
+        u.searchParams.set('prop', state.proportion);
+        u.searchParams.set('mon', String(state.monitorInches));
+        u.searchParams.set('unit', state.unit);
+        u.searchParams.set('desk', String(state.fixedDeskCm));
+        u.searchParams.set('top', String(state.desktopThicknessCm));
+        if (state.pinnedModel) u.searchParams.set('model', state.pinnedModel);
+        else u.searchParams.delete('model');
+        history.replaceState(null, '', u.pathname + u.search + (u.hash || ''));
+      } catch (e) {}
+    }
+
+    function updateAll(pushUrl) {
+      var bio = computeBio();
+
+      var elSeat = document.getElementById('eaOutSeat');
+      var elDepth = document.getElementById('eaOutDepth');
+      var elSit = document.getElementById('eaOutSitDesk');
+      var elStand = document.getElementById('eaOutStandDesk');
+      var elStandBand = document.getElementById('eaOutStandBand');
+      var elStandDot = document.getElementById('eaOutStandDot');
+      var elMon = document.getElementById('eaOutMonSit');
+      var elView = document.getElementById('eaOutViewDist');
+      var elDelta = document.getElementById('eaOutDeskDelta');
+      var elDeltaWrap = document.getElementById('eaOutDeskDeltaWrap');
+      var elDeltaDot = document.getElementById('eaOutDeskDeltaDot');
+      var elAeron = document.getElementById('eaAeronPill');
+      var elSec = document.getElementById('eaSecretlabPill');
+      var elAlertPill = document.getElementById('eaDeskAlertPill');
+      var elAlertText = document.getElementById('eaDeskAlertText');
+      var elFootPill = document.getElementById('eaFootrestPill');
+      var elFootText = document.getElementById('eaFootrestText');
+      var elHRead = document.getElementById('eaHeightReadout');
+      var elWRead = document.getElementById('eaWeightReadout');
+      var elFRead = document.getElementById('eaFixedDeskReadout');
+      var elSeatNote = document.getElementById('eaSeatPaneNote');
+      var elStandNote = document.getElementById('eaStandPaneNote');
+
+      if (elSeat) elSeat.textContent = fmtLen(bio.poplitealHeightCm);
+      if (elDepth) elDepth.textContent = (UI.depthLabel || 'Depth') + ' ' + fmtLen(bio.buttockPoplitealCm);
+      if (elSit) elSit.textContent = fmtLen(bio.sittingElbowCm);
+      if (elStand) elStand.textContent = fmtLen(bio.standingElbowCm);
+      if (elMon) elMon.textContent = fmtLen(bio.monitorTopBezelSitCm);
+      if (elView) elView.textContent = fmtLen(bio.viewingDistanceMinCm) + '–' + fmtLen(bio.viewingDistanceMaxCm) + ' ' + (UI.arcWord || 'arc');
+      if (elAeron) elAeron.textContent = (UI.aeronFitPrefix || 'Size') + ' ' + bio.aeronSize;
+      if (elSec) elSec.textContent = (UI.secretlabFitPrefix || 'Size') + ' ' + bio.secretlabSize;
+
+      var isDeltaAlert = Math.abs(bio.fixedDeskDeltaCm) > 2.5;
+      var deltaWord = bio.fixedDeskDeltaCm > 2.5 ? UI.tooHigh : bio.fixedDeskDeltaCm < -2.5 ? UI.tooLow : UI.neutral;
+      if (elDelta) elDelta.textContent = fmtDelta(bio.fixedDeskDeltaCm) + ' ' + deltaWord;
+      if (elDeltaWrap) elDeltaWrap.className = 'metric-sub ' + (isDeltaAlert ? 'warn' : 'optimal');
+      if (elDeltaDot) elDeltaDot.className = 'status-dot ' + (isDeltaAlert ? 'warn' : 'optimal');
+      if (elAlertText) elAlertText.textContent = fmtLen(bio.fixedDeskCm) + ' ' + (UI.deskWord || 'Desk') + ': ' + fmtDelta(bio.fixedDeskDeltaCm) + ' ' + deltaWord;
+      if (elAlertPill) elAlertPill.className = 'verdict-pill' + (isDeltaAlert ? ' verdict-pill-accent' : '');
+
+      if (elFootPill && elFootText) {
+        if (bio.fixedDeskDeltaCm > 2.5) {
+          elFootPill.classList.remove('hidden');
+          elFootText.textContent = tpl(UI.footrestNeededTpl, { val: fmtLen(bio.fixedDeskDeltaCm) });
+        } else {
+          elFootPill.classList.add('hidden');
+          elFootText.textContent = '';
+        }
+      }
+
+      var tallStandWarn = bio.standingElbowCm > 123;
+      var bifmaVal = state.unit === 'in' ? '48.4"' : '123 cm';
+      var tallVal = state.unit === 'in' ? '50.4"+' : '128+ cm';
+      if (elStandBand) {
+        elStandBand.textContent = tallStandWarn
+          ? tpl(UI.needsTallFrameTpl, { val: tallVal })
+          : tpl(UI.clearsBifmaTpl, { val: bifmaVal });
+      }
+      if (elStandDot) elStandDot.className = 'status-dot ' + (tallStandWarn ? 'warn' : 'optimal');
+
+      if (elHRead) {
+        elHRead.textContent = state.unit === 'in'
+          ? fmtHeightImp(bio.heightCm) + ' · ' + bio.heightCm + ' cm'
+          : bio.heightCm + ' cm · ' + fmtHeightImp(bio.heightCm);
+      }
+      if (elWRead) {
+        elWRead.textContent = state.unit === 'in'
+          ? kgToLb(bio.weightKg) + ' lb · ' + bio.weightKg + ' kg'
+          : bio.weightKg + ' kg · ' + kgToLb(bio.weightKg) + ' lb';
+      }
+      if (elFRead) elFRead.textContent = fmtLen(bio.fixedDeskCm) + ' (' + fmtDelta(bio.fixedDeskDeltaCm) + ')';
+      if (elSeatNote) elSeatNote.textContent = bio.heightCm + ' cm · ' + fmtHeightImp(bio.heightCm) + ' · ' + fmtWeight(bio.weightKg) + ' · ' + bio.monitor.inches + '"';
+      if (elStandNote) elStandNote.textContent = (UI.standPrefix || 'Stand') + ' ' + fmtLen(bio.standingElbowCm) + ' · ' + (UI.eyePrefix || 'Eye') + ' ' + fmtLen(bio.standingEyeCm);
+
+      // Sync control states
+      var hInput = document.getElementById('eaHeight');
+      var wInput = document.getElementById('eaWeight');
+      var fInput = document.getElementById('eaFixedDesk');
+      if (hInput && Number(hInput.value) !== bio.heightCm) hInput.value = String(bio.heightCm);
+      if (wInput && Number(wInput.value) !== bio.weightKg) wInput.value = String(bio.weightKg);
+      if (fInput && Number(fInput.value) !== bio.fixedDeskCm) fInput.value = String(bio.fixedDeskCm);
+
+      document.querySelectorAll('[data-shoe]').forEach(function (b) {
+        b.setAttribute('aria-pressed', Number(b.getAttribute('data-shoe')) === bio.shoeCm ? 'true' : 'false');
+      });
+      document.querySelectorAll('[data-prop]').forEach(function (b) {
+        b.setAttribute('aria-pressed', b.getAttribute('data-prop') === bio.proportion ? 'true' : 'false');
+      });
+      document.querySelectorAll('[data-mon]').forEach(function (b) {
+        b.setAttribute('aria-pressed', Number(b.getAttribute('data-mon')) === bio.monitor.inches ? 'true' : 'false');
+      });
+      document.querySelectorAll('[data-top]').forEach(function (b) {
+        b.setAttribute('aria-pressed', Number(b.getAttribute('data-top')) === bio.desktopThicknessCm ? 'true' : 'false');
+      });
+      document.querySelectorAll('[data-preset-id]').forEach(function (b) {
+        var pid = b.getAttribute('data-preset-id');
+        var p = PRESETS.find(function (x) { return x.id === pid; });
+        var match = p && p.heightCm === bio.heightCm && p.shoeCm === bio.shoeCm && p.proportion === bio.proportion && p.monitorInches === bio.monitor.inches && p.fixedDeskCm === bio.fixedDeskCm;
+        b.setAttribute('aria-pressed', match ? 'true' : 'false');
+      });
+      var cmBtn = document.getElementById('eaUnitCm');
+      var inBtn = document.getElementById('eaUnitIn');
+      if (cmBtn) cmBtn.setAttribute('aria-pressed', state.unit === 'cm' ? 'true' : 'false');
+      if (inBtn) inBtn.setAttribute('aria-pressed', state.unit === 'in' ? 'true' : 'false');
+
+      var grid = document.getElementById('eaStageGrid');
+      if (grid) grid.setAttribute('data-view', state.viewMode);
+      document.querySelectorAll('.stage-tab').forEach(function (t) {
+        var active = t.getAttribute('data-mode') === state.viewMode;
+        t.classList.toggle('active', active);
+        t.setAttribute('aria-selected', active ? 'true' : 'false');
+      });
+
+      renderSeatedSvg(bio);
+      renderStandingSvg(bio);
+      var scored = renderBoard(bio);
+      renderTop3(bio, scored);
+      renderStipendSheet(bio, scored);
+      if (pushUrl) syncUrl();
+      return { bio: bio, scored: scored };
+    }
+
+    // Safari-safe clipboard helper (NEVER calls bare navigator.clipboard.writeText)
+    function safeCopyText(str) {
+      return new Promise(function (resolve) {
+        try {
+          if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function' && window.isSecureContext) {
+            navigator.clipboard.writeText(str).then(function () { resolve(true); }).catch(function () { resolve(fallbackCopy(str)); });
+            return;
+          }
+        } catch (e) {}
+        resolve(fallbackCopy(str));
+      });
+    }
+
+    function fallbackCopy(str) {
+      try {
+        var ta = document.createElement('textarea');
+        ta.value = str;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.top = '-9999px';
+        ta.style.left = '-9999px';
+        document.body.appendChild(ta);
+        ta.select();
+        ta.setSelectionRange(0, str.length);
+        var ok = document.execCommand('copy');
+        document.body.removeChild(ta);
+        return ok;
+      } catch (e) {
+        return false;
+      }
+    }
+
+    var toastTimer = null;
+    function showToast(msg) {
+      var t = document.getElementById('eaToast');
+      if (!t) return;
+      t.textContent = msg;
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(function () { t.textContent = ''; }, 2600);
+    }
+
+    function drawSeatedElevationCanvas(ctx, bio, box, palette) {
+      ctx.save();
+      ctx.fillStyle = palette.stage;
+      ctx.fillRect(box.x, box.y, box.w, box.h);
+      ctx.strokeStyle = palette.line;
+      ctx.lineWidth = 1;
+      ctx.strokeRect(box.x, box.y, box.w, box.h);
+
+      // Subtle caption tag
+      ctx.fillStyle = palette.ink2;
+      ctx.font = '500 10px "JetBrains Mono", monospace';
+      ctx.fillText(UI.bpElevationTag || '1:1 SEATED ELEVATION · SHRUG-TAX OVERLAY', box.x + 14, box.y + 20);
+
+      var floorY = box.y + box.h - 22;
+      var S = (box.h - 58) / 160;
+      var seatY = floorY - bio.poplitealHeightCm * S;
+      var deskY = floorY - bio.sittingElbowCm * S;
+      var eyeY = floorY - bio.sittingEyeCm * S;
+      var bezelY = floorY - bio.monitorTopBezelSitCm * S;
+      var panelH = bio.monitor.panelHeightCm * S;
+      var monBotY = bezelY + panelH;
+      var fixedY = floorY - bio.fixedDeskCm * S;
+
+      // Grid lines every 40 cm
+      ctx.strokeStyle = palette.grid;
+      ctx.lineWidth = 1;
+      for (var cm = 40; cm <= 160; cm += 40) {
+        var gy = floorY - cm * S;
+        if (gy > box.y + 28) {
+          ctx.beginPath();
+          ctx.moveTo(box.x + 12, gy);
+          ctx.lineTo(box.x + box.w - 12, gy);
+          ctx.stroke();
+        }
+      }
+
+      // Floor line
+      ctx.strokeStyle = palette.stroke;
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(box.x + 14, floorY);
+      ctx.lineTo(box.x + box.w - 14, floorY);
+      ctx.stroke();
+
+      var seatPanLen = clamp(bio.buttockPoplitealCm * S * 1.05, 42, 74);
+      var hipX = box.x + Math.round(box.w * 0.28);
+      var kneeX = hipX + seatPanLen;
+      var ankleX = kneeX + 5;
+      var deskLeft = kneeX + 14;
+      var deskW = Math.max(96, Math.round(box.w * 0.36));
+      var deskRight = Math.min(box.x + box.w - 18, deskLeft + deskW);
+      var actualDeskW = deskRight - deskLeft;
+      var monX = deskRight - 22;
+      var shoulderX = hipX - 8;
+      var shoulderY = eyeY + (seatY - eyeY) * 0.24;
+      var headX = hipX - 2;
+      var elbowX = shoulderX + 13;
+      var handX = deskLeft + 24;
+
+      // Chair wireframe
+      ctx.strokeStyle = palette.stroke;
+      ctx.fillStyle = palette.fill;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(hipX - 26, floorY - 5);
+      ctx.lineTo(hipX + 28, floorY - 5);
+      ctx.stroke();
+      ctx.fillRect(hipX - 4, seatY + 6, 6, Math.max(8, floorY - 11 - seatY));
+      ctx.strokeRect(hipX - 4, seatY + 6, 6, Math.max(8, floorY - 11 - seatY));
+      ctx.fillRect(hipX - 14, seatY, seatPanLen + 10, 6);
+      ctx.strokeRect(hipX - 14, seatY, seatPanLen + 10, 6);
+      // Backrest
+      ctx.lineWidth = 3.2;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(hipX - 13, seatY + 2);
+      ctx.quadraticCurveTo(hipX - 24, (seatY + shoulderY - 10) / 2, hipX - 17, shoulderY - 10);
+      ctx.stroke();
+
+      // Human silhouette
+      var footY = floorY - bio.shoeCm * S;
+      ctx.strokeStyle = palette.human;
+      ctx.lineWidth = 5.5;
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(ankleX + 12, footY);
+      ctx.lineTo(ankleX, footY);
+      ctx.lineTo(kneeX, seatY - 2);
+      ctx.lineTo(hipX, seatY - 3);
+      ctx.stroke();
+
+      ctx.lineWidth = 9;
+      ctx.beginPath();
+      ctx.moveTo(hipX, seatY - 5);
+      ctx.lineTo(shoulderX, shoulderY);
+      ctx.stroke();
+
+      ctx.lineWidth = 4.5;
+      ctx.beginPath();
+      ctx.moveTo(shoulderX, shoulderY + 4);
+      ctx.lineTo(elbowX, deskY - 2);
+      ctx.lineTo(handX, deskY - 2);
+      ctx.stroke();
+
+      ctx.fillStyle = palette.stage;
+      ctx.strokeStyle = palette.human;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.arc(headX + 3, eyeY - 1, 9.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = palette.accent;
+      ctx.beginPath();
+      ctx.arc(headX + 10, eyeY, 2.2, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Sightline cone
+      ctx.fillStyle = palette.accentSoft;
+      ctx.beginPath();
+      ctx.moveTo(headX + 12, eyeY);
+      ctx.lineTo(monX - 3, bezelY);
+      ctx.lineTo(monX - 3, monBotY);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.save();
+      ctx.strokeStyle = palette.accent;
+      ctx.lineWidth = 1;
+      ctx.setLineDash([4, 3]);
+      ctx.beginPath();
+      ctx.moveTo(headX + 12, eyeY);
+      ctx.lineTo(monX - 3, bezelY);
+      ctx.stroke();
+      ctx.restore();
+
+      // Desk + Monitor
+      ctx.fillStyle = palette.fill;
+      ctx.strokeStyle = palette.stroke;
+      ctx.lineWidth = 1.4;
+      var colX = deskRight - 36;
+      ctx.fillRect(colX, deskY + 5, 11, Math.max(8, floorY - 5 - deskY));
+      ctx.strokeRect(colX, deskY + 5, 11, Math.max(8, floorY - 5 - deskY));
+      ctx.fillRect(deskLeft, deskY, actualDeskW, 5.5);
+      ctx.strokeRect(deskLeft, deskY, actualDeskW, 5.5);
+      ctx.fillStyle = palette.ink;
+      ctx.fillRect(monX - 3, bezelY, 6, panelH);
+
+      // Glowing terracotta Shrug-Tax fixed desk delta line & shaded band
+      var isAlert = Math.abs(bio.fixedDeskDeltaCm) > 2.5;
+      if (isAlert) {
+        ctx.fillStyle = palette.accentGlow;
+        ctx.fillRect(deskLeft, Math.min(fixedY, deskY), actualDeskW, Math.abs(fixedY - deskY));
+      }
+      ctx.save();
+      ctx.strokeStyle = isAlert ? palette.accent : palette.ink2;
+      ctx.lineWidth = isAlert ? 1.8 : 1.1;
+      ctx.setLineDash([5, 3]);
+      ctx.beginPath();
+      ctx.moveTo(deskLeft - 14, fixedY);
+      ctx.lineTo(deskRight + 6, fixedY);
+      ctx.stroke();
+      ctx.restore();
+
+      ctx.fillStyle = isAlert ? palette.accent : palette.ink2;
+      ctx.font = '600 9.5px "JetBrains Mono", monospace';
+      ctx.fillText(
+        (UI.svgFixed || 'FIXED') + ' ' + bio.fixedDeskCm + 'cm (' + (bio.fixedDeskDeltaCm > 0 ? '+' : '') + bio.fixedDeskDeltaCm + 'cm)',
+        deskLeft - 12,
+        Math.max(box.y + 34, fixedY - 5)
+      );
+
+      // Target labels at bottom
+      ctx.fillStyle = palette.ink;
+      ctx.font = '500 9.5px "JetBrains Mono", monospace';
+      ctx.fillText((UI.svgSeat || 'SEAT') + ' ' + bio.poplitealHeightCm + 'cm', box.x + 14, floorY + 14);
+      ctx.textAlign = 'right';
+      ctx.fillText((UI.svgSitDesk || 'SIT DESK') + ' ' + bio.sittingElbowCm + 'cm', box.x + box.w - 14, floorY + 14);
+      ctx.textAlign = 'left';
+      ctx.restore();
+    }
+
+    function buildBlueprintPng(aspect) {
+      var isSocial = aspect === 'social45';
+      var bio = computeBio();
+      var scored = CATALOG.map(function (item) { return { item: item, fit: scoreItem(item, bio) }; })
+        .sort(function (a, b) { return compareScored(a, b, 'flagship'); });
+      var topChairs = scored.filter(function (x) { return x.item.category === 'chair'; }).slice(0, 2);
+      var topDesks = scored.filter(function (x) { return x.item.category === 'desk'; }).slice(0, 2);
+
+      var isNoir = document.documentElement.getAttribute('data-theme') === 'noir' || document.documentElement.getAttribute('data-theme') === 'dark';
+      var palette = {
+        bg: isNoir ? '#0E0E0D' : '#F5F5F3',
+        stage: isNoir ? '#151513' : '#EFECE6',
+        ink: isNoir ? '#F2F1ED' : '#111111',
+        ink2: isNoir ? '#A6A49B' : '#52514C',
+        line: isNoir ? 'rgba(242,241,237,0.14)' : 'rgba(17,17,17,0.12)',
+        grid: isNoir ? 'rgba(242,241,237,0.06)' : 'rgba(17,17,17,0.06)',
+        stroke: isNoir ? 'rgba(242,241,237,0.34)' : 'rgba(17,17,17,0.34)',
+        fill: isNoir ? '#1E1D1B' : '#E3DFD6',
+        human: isNoir ? 'rgba(242,241,237,0.30)' : 'rgba(17,17,17,0.28)',
+        accent: isNoir ? '#D96B43' : '#C85A32',
+        accentSoft: isNoir ? 'rgba(217,107,67,0.13)' : 'rgba(200,90,50,0.09)',
+        accentGlow: isNoir ? 'rgba(217,107,67,0.22)' : 'rgba(200,90,50,0.16)',
+      };
+
+      var W = isSocial ? 1080 : 1200;
+      var H = isSocial ? 1350 : 760;
+      var canvas = document.createElement('canvas');
+      canvas.width = W;
+      canvas.height = H;
+      var ctx = canvas.getContext('2d');
+      if (!ctx) return;
+
+      ctx.fillStyle = palette.bg;
+      ctx.fillRect(0, 0, W, H);
+      ctx.strokeStyle = palette.line;
+      ctx.lineWidth = 1;
+      ctx.strokeRect(36, 36, W - 72, H - 72);
+
+      // Header bar
+      ctx.fillStyle = palette.accent;
+      ctx.beginPath();
+      ctx.arc(72, 74, 5, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = palette.ink;
+      ctx.font = '600 13.5px "Plus Jakarta Sans", -apple-system, sans-serif';
+      ctx.fillText(UI.bpHeaderTitle || 'ERGOATLAS  ·  1:1 · WORKSTATION BIOMECHANICS BLUEPRINT', 90, 79);
+
+      ctx.fillStyle = palette.ink2;
+      ctx.font = '400 12.5px "JetBrains Mono", monospace';
+      ctx.textAlign = 'right';
+      ctx.fillText(UI.bpStandardsTag || 'BIFMA G1-2013 & ISO 9241-5', W - 72, 79);
+      ctx.textAlign = 'left';
+
+      ctx.beginPath();
+      ctx.moveTo(36, 106);
+      ctx.lineTo(W - 36, 106);
+      ctx.stroke();
+
+      var propName = (UI.proportions && UI.proportions[bio.proportion]) || bio.proportion;
+      var topMm = Math.round(bio.desktopThicknessCm * 10) + ' mm';
+
+      // Profile Title
+      ctx.fillStyle = palette.ink;
+      ctx.font = (isSocial ? '400 42px' : '400 38px') + ' "Instrument Serif", Georgia, serif';
+      ctx.fillText(
+        tpl(UI.bpProfileTitleTpl || '{h} ({imp}) Ergonomic Specification', {
+          h: bio.heightCm + ' cm',
+          imp: fmtHeightImp(bio.heightCm),
+        }),
+        68,
+        158
+      );
+
+      ctx.fillStyle = palette.ink2;
+      ctx.font = '400 12.5px "JetBrains Mono", monospace';
+      ctx.fillText(
+        (UI.bpWeight || 'WEIGHT') + ': ' + bio.weightKg + ' kg  ·  ' +
+        (UI.bpFootwear || 'FOOTWEAR') + ': +' + bio.shoeCm + ' cm  ·  ' +
+        (UI.bpProp || 'PROPORTION') + ': ' + propName + '  ·  ' +
+        (UI.bpDisplay || 'DISPLAY') + ': ' + bio.monitor.inches + '"  ·  ' +
+        (UI.bpTop || 'TOP') + ': ' + topMm + '  ·  AERON ' + bio.aeronSize + ' / TITAN ' + bio.secretlabSize,
+        68,
+        186
+      );
+
+      var metrics = [
+        [UI.bpSeatHeight || 'SEAT PAN HEIGHT', bio.poplitealHeightCm + ' cm', cmToIn(bio.poplitealHeightCm) + '"'],
+        [UI.bpSeatDepth || 'TARGET SEAT DEPTH', bio.buttockPoplitealCm + ' cm', cmToIn(bio.buttockPoplitealCm) + '"'],
+        [UI.bpSeatedDesk || 'SEATED DESK HEIGHT', bio.sittingElbowCm + ' cm', cmToIn(bio.sittingElbowCm) + '"'],
+        [UI.bpStandingDesk || 'STANDING DESK HEIGHT', bio.standingElbowCm + ' cm', cmToIn(bio.standingElbowCm) + '"'],
+        [UI.bpTopBezel || 'TOP BEZEL (SEATED)', bio.monitorTopBezelSitCm + ' cm', cmToIn(bio.monitorTopBezelSitCm) + '"'],
+        [UI.bpViewDist || 'VIEWING DISTANCE', bio.viewingDistanceMinCm + '–' + bio.viewingDistanceMaxCm + ' cm', cmToIn(bio.viewingDistanceMinCm) + '–' + cmToIn(bio.viewingDistanceMaxCm) + '"'],
+      ];
+
+      var diagY, hwStartY;
+
+      if (!isSocial) {
+        // Landscape 1200x760: Left = 6 Metrics (2x3) | Right = 1:1 Seated Elevation Wireframe
+        var mBox = { x: 68, y: 208, w: 612, h: 226 };
+        ctx.fillStyle = palette.stage;
+        ctx.fillRect(mBox.x, mBox.y, mBox.w, mBox.h);
+        ctx.strokeStyle = palette.line;
+        ctx.strokeRect(mBox.x, mBox.y, mBox.w, mBox.h);
+
+        metrics.forEach(function (m, i) {
+          var col = i % 3;
+          var row = Math.floor(i / 3);
+          var x = mBox.x + 20 + col * 198;
+          var y = mBox.y + 34 + row * 104;
+          if (col > 0) {
+            ctx.beginPath();
+            ctx.moveTo(x - 14, mBox.y + 14);
+            ctx.lineTo(x - 14, mBox.y + mBox.h - 14);
+            ctx.stroke();
+          }
+          ctx.fillStyle = palette.ink2;
+          ctx.font = '500 10px "JetBrains Mono", monospace';
+          ctx.fillText(m[0], x, y);
+          ctx.fillStyle = palette.ink;
+          ctx.font = '400 28px "Instrument Serif", Georgia, serif';
+          ctx.fillText(m[1], x, y + 32);
+          ctx.fillStyle = palette.accent;
+          ctx.font = '400 12px "JetBrains Mono", monospace';
+          ctx.fillText(m[2], x, y + 52);
+        });
+
+        drawSeatedElevationCanvas(ctx, bio, { x: 698, y: 208, w: 434, h: 226 }, palette);
+        diagY = 468;
+        hwStartY = 492;
+      } else {
+        // Social 4:5 (1080x1350): Top = Large 1:1 Seated Elevation | Mid = 6 Metrics | Bottom = Top 2 Chairs & Top 2 Desks
+        drawSeatedElevationCanvas(ctx, bio, { x: 68, y: 212, w: W - 136, h: 360 }, palette);
+
+        var smBox = { x: 68, y: 594, w: W - 136, h: 230 };
+        ctx.fillStyle = palette.stage;
+        ctx.fillRect(smBox.x, smBox.y, smBox.w, smBox.h);
+        ctx.strokeStyle = palette.line;
+        ctx.strokeRect(smBox.x, smBox.y, smBox.w, smBox.h);
+
+        metrics.forEach(function (m, i) {
+          var col = i % 3;
+          var row = Math.floor(i / 3);
+          var x = smBox.x + 26 + col * 310;
+          var y = smBox.y + 38 + row * 104;
+          if (col > 0) {
+            ctx.beginPath();
+            ctx.moveTo(x - 18, smBox.y + 16);
+            ctx.lineTo(x - 18, smBox.y + smBox.h - 16);
+            ctx.stroke();
+          }
+          ctx.fillStyle = palette.ink2;
+          ctx.font = '500 11px "JetBrains Mono", monospace';
+          ctx.fillText(m[0], x, y);
+          ctx.fillStyle = palette.ink;
+          ctx.font = '400 34px "Instrument Serif", Georgia, serif';
+          ctx.fillText(m[1], x, y + 36);
+          ctx.fillStyle = palette.accent;
+          ctx.font = '400 13px "JetBrains Mono", monospace';
+          ctx.fillText(m[2], x, y + 58);
+        });
+
+        diagY = 866;
+        hwStartY = 896;
+      }
+
+      // Fixed desk diagnostic line
+      var deltaStr = (bio.fixedDeskDeltaCm > 0 ? '+' : '') + bio.fixedDeskDeltaCm + ' cm';
+      var deltaNote = bio.fixedDeskDeltaCm > 2.5
+        ? (UI.bpDeltaHighNote || 'TOO HIGH — FOOTREST OR 58 CM BIFMA DESK ADVISED')
+        : bio.fixedDeskDeltaCm < -2.5
+          ? (UI.bpDeltaLowNote || 'TOO LOW — RAISE DESK OR USE STANDING FRAME')
+          : (UI.bpDeltaOkNote || 'WITHIN NEUTRAL SHOULDER MARGIN');
+      var diagMsg =
+        tpl(UI.bpFixedDeltaTpl || 'FIXED {desk} DESK DELTA: {delta}', { desk: bio.fixedDeskCm + ' cm', delta: deltaStr }) +
+        ' (' + deltaNote + ')';
+      ctx.fillStyle = Math.abs(bio.fixedDeskDeltaCm) > 2.5 ? palette.accent : palette.ink2;
+      ctx.font = '500 12.5px "JetBrains Mono", monospace';
+      ctx.fillText(diagMsg, 68, diagY);
+
+      // Top Verified Hardware Matches
+      ctx.strokeStyle = palette.line;
+      ctx.beginPath();
+      ctx.moveTo(68, hwStartY);
+      ctx.lineTo(W - 68, hwStartY);
+      ctx.stroke();
+
+      var rightColX = isSocial ? 68 : 620;
+      var chairLabelY = hwStartY + 30;
+      var deskLabelY = isSocial ? hwStartY + 196 : hwStartY + 30;
+
+      ctx.fillStyle = palette.ink2;
+      ctx.font = '500 11px "JetBrains Mono", monospace';
+      ctx.fillText(UI.bpTopChairs || 'TOP MECHANICALLY VERIFIED CHAIRS', 68, chairLabelY);
+      ctx.fillText(UI.bpTopDesks || 'TOP MECHANICALLY VERIFIED STANDING DESKS', rightColX, deskLabelY);
+
+      var fitLbl = UI.bpFitLabel || 'FIT';
+      var seatLbl = UI.lang === 'ja' ? (UI.seatLabel || '座面') : (UI.seatLabel || 'SEAT').toUpperCase();
+      var travelLbl = UI.lang === 'ja' ? (UI.travelLabel || '昇降幅') : (UI.travelLabel || 'TRAVEL').toUpperCase();
+
+      topChairs.forEach(function (r, idx) {
+        var y = chairLabelY + 34 + idx * 62;
+        ctx.fillStyle = palette.ink;
+        ctx.font = '400 23px "Instrument Serif", Georgia, serif';
+        ctx.fillText(r.item.name, 68, y);
+        ctx.fillStyle = palette.accent;
+        ctx.font = '500 11.5px "JetBrains Mono", monospace';
+        ctx.fillText(fitLbl + ' ' + r.fit.score + '/100  ·  ' + seatLbl + ' ' + r.item.seatHeightMinCm + '–' + r.item.seatHeightMaxCm + ' cm  ·  ' + r.item.priceLabel, 68, y + 21);
+      });
+
+      topDesks.forEach(function (r, idx) {
+        var eff = getEffectiveDeskRange(r.item, bio.desktopThicknessCm);
+        var y = deskLabelY + 34 + idx * 62;
+        ctx.fillStyle = palette.ink;
+        ctx.font = '400 23px "Instrument Serif", Georgia, serif';
+        ctx.fillText(r.item.name, rightColX, y);
+        ctx.fillStyle = palette.accent;
+        ctx.font = '500 11.5px "JetBrains Mono", monospace';
+        ctx.fillText(fitLbl + ' ' + r.fit.score + '/100  ·  ' + travelLbl + ' ' + eff.minCm + '–' + eff.maxCm + ' cm (' + topMm + ')  ·  ' + r.item.priceLabel, rightColX, y + 21);
+      });
+
+      // Clean architectural colophon
+      var footerLineY = H - 84;
+      ctx.strokeStyle = palette.line;
+      ctx.beginPath();
+      ctx.moveTo(36, footerLineY);
+      ctx.lineTo(W - 36, footerLineY);
+      ctx.stroke();
+      ctx.fillStyle = palette.ink2;
+      ctx.font = '400 12px "JetBrains Mono", monospace';
+      ctx.fillText(UI.bpFooter || 'ergoatlas.com  ·  36-Model Architectural Biomechanics & Fit Atlas', 68, footerLineY + 30);
+
+      var a = document.createElement('a');
+      a.download = isSocial
+        ? 'ergoatlas-social-4x5-' + bio.heightCm + 'cm.png'
+        : 'ergoatlas-blueprint-' + bio.heightCm + 'cm.png';
+      a.href = canvas.toDataURL('image/png');
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      showToast(
+        tpl(isSocial ? (UI.toastSocialSavedTpl || UI.toastPngSavedTpl) : UI.toastPngSavedTpl, {
+          val: bio.heightCm + ' cm',
+        })
+      );
+    }
+
+    function exportElevationSvg() {
+      var bio = computeBio();
+      var svgNode = document.getElementById(state.viewMode === 'standing' ? 'eaSvgStanding' : 'eaSvgSeated');
+      if (!svgNode) return;
+      var clone = svgNode.cloneNode(true);
+      clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+
+      var styles = getComputedStyle(document.documentElement);
+      var isNoir = document.documentElement.getAttribute('data-theme') === 'noir' || document.documentElement.getAttribute('data-theme') === 'dark';
+      var bgVal = (styles.getPropertyValue('--bg-stage').trim() || (isNoir ? '#131311' : '#EFECE6')).replace(/"/g, "'");
+
+      // Inject solid background rect as very first child so Limestone & Noir SVGs remain 100% legible in Figma/Illustrator/Preview
+      var bgRect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+      bgRect.setAttribute('width', '100%');
+      bgRect.setAttribute('height', '100%');
+      bgRect.setAttribute('fill', bgVal);
+      if (clone.firstChild) clone.insertBefore(bgRect, clone.firstChild);
+      else clone.appendChild(bgRect);
+
+      var vars = [
+        '--bg-stage', '--ink', '--ink-2', '--ink-3', '--ink-4',
+        '--hairline', '--hairline-strong', '--grid-line', '--accent',
+        '--accent-soft', '--cone-fill-opt', '--desk-fill', '--desk-stroke',
+        '--chair-fill', '--chair-stroke', '--screen-chassis', '--screen-bezel',
+        '--human-fill', '--human-stroke', '--font-mono',
+      ];
+      var raw = new XMLSerializer().serializeToString(clone);
+      vars.forEach(function (v) {
+        var val = styles.getPropertyValue(v).trim().replace(/"/g, "'");
+        if (val) raw = raw.split('var(' + v + ')').join(val);
+      });
+      var blob = new Blob([raw], { type: 'image/svg+xml;charset=utf-8' });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url;
+      a.download = 'ergoatlas-elevation-' + bio.heightCm + 'cm.svg';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+      showToast(UI.toastSvgSaved || '1:1 Elevation SVG saved');
+    }
+
+    // Hydrate from URL query params (supporting shorthands ?prop=legs|torso, ?w=|?weight=, ?top=)
+    (function hydrateFromQuery() {
+      try {
+        var qs = new URLSearchParams(location.search);
+        var qh = Number(qs.get('h'));
+        if (qh >= BOUNDS.heightMinCm && qh <= BOUNDS.heightMaxCm) state.heightCm = Math.round(qh);
+        var qwRaw = qs.get('w') || qs.get('weight');
+        if (qwRaw != null && qwRaw !== '') {
+          var qw = Number(qwRaw);
+          if (Number.isFinite(qw) && qw >= (BOUNDS.weightMinKg || 40) && qw <= (BOUNDS.weightMaxKg || 180)) {
+            state.weightKg = Math.round(qw);
+          }
+        }
+        var qShoe = qs.get('shoe');
+        if (qShoe === '0' || qShoe === '2.5' || qShoe === '3.5') state.shoeCm = Number(qShoe);
+        var qProp = (qs.get('prop') || '').toLowerCase();
+        if (qProp === 'legs') qProp = 'long-legs';
+        else if (qProp === 'torso') qProp = 'long-torso';
+        if (qProp === 'balanced' || qProp === 'long-legs' || qProp === 'long-torso') state.proportion = qProp;
+        var qMon = Number(qs.get('mon'));
+        if ([24, 27, 32, 34, 49].indexOf(qMon) !== -1) state.monitorInches = qMon;
+        var qUnit = qs.get('unit');
+        if (qUnit === 'cm' || qUnit === 'in') state.unit = qUnit;
+        var qDesk = Number(qs.get('desk'));
+        if (qDesk >= BOUNDS.fixedDeskMinCm && qDesk <= BOUNDS.fixedDeskMaxCm) state.fixedDeskCm = Math.round(qDesk);
+        var qTop = qs.get('top');
+        if (qTop != null && qTop !== '') {
+          state.desktopThicknessCm = normalizeThickness(qTop);
+        }
+        var qModel = (qs.get('model') || '').trim().toLowerCase();
+        if (qModel && CATALOG.some(function (x) { return x.slug === qModel; })) state.pinnedModel = qModel;
+      } catch (e) {}
+    })();
+
+    // Bind events
+    var hSlider = document.getElementById('eaHeight');
+    if (hSlider) {
+      hSlider.addEventListener('input', function () {
+        markLivePreviewOnce();
+        state.heightCm = Number(hSlider.value);
+        updateAll(true);
+      });
+    }
+
+    var wInputEl = document.getElementById('eaWeight');
+    var wDecBtn = document.getElementById('eaWeightDec');
+    var wIncBtn = document.getElementById('eaWeightInc');
+    function setWeightKg(next) {
+      markLivePreviewOnce();
+      state.weightKg = clamp(Math.round(next), BOUNDS.weightMinKg || 40, BOUNDS.weightMaxKg || 180);
+      updateAll(true);
+    }
+    if (wInputEl) {
+      wInputEl.addEventListener('change', function () {
+        var v = Number(wInputEl.value);
+        setWeightKg(Number.isFinite(v) ? v : 75);
+      });
+    }
+    if (wDecBtn) wDecBtn.addEventListener('click', function () { setWeightKg(state.weightKg - 5); });
+    if (wIncBtn) wIncBtn.addEventListener('click', function () { setWeightKg(state.weightKg + 5); });
+
+    document.querySelectorAll('[data-top]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        markLivePreviewOnce();
+        state.desktopThicknessCm = normalizeThickness(btn.getAttribute('data-top'));
+        updateAll(true);
+      });
+    });
+
+    var fSlider = document.getElementById('eaFixedDesk');
+    if (fSlider) {
+      fSlider.addEventListener('input', function () {
+        markLivePreviewOnce();
+        state.fixedDeskCm = Number(fSlider.value);
+        updateAll(true);
+      });
+    }
+
+    document.querySelectorAll('[data-preset-id]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        markLivePreviewOnce();
+        var pid = btn.getAttribute('data-preset-id');
+        var p = PRESETS.find(function (x) { return x.id === pid; });
+        if (!p) return;
+        state.heightCm = p.heightCm;
+        state.shoeCm = p.shoeCm;
+        state.proportion = p.proportion;
+        state.monitorInches = p.monitorInches;
+        state.fixedDeskCm = p.fixedDeskCm;
+        updateAll(true);
+      });
+    });
+
+    document.querySelectorAll('[data-shoe]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        markLivePreviewOnce();
+        state.shoeCm = Number(btn.getAttribute('data-shoe'));
+        updateAll(true);
+      });
+    });
+
+    document.querySelectorAll('[data-prop]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        markLivePreviewOnce();
+        state.proportion = btn.getAttribute('data-prop') || 'balanced';
+        updateAll(true);
+      });
+    });
+
+    document.querySelectorAll('[data-mon]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        markLivePreviewOnce();
+        state.monitorInches = Number(btn.getAttribute('data-mon'));
+        updateAll(true);
+      });
+    });
+
+    document.querySelectorAll('.stage-tab').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        state.viewMode = btn.getAttribute('data-mode') || 'dual';
+        updateAll(false);
+      });
+    });
+
+    var unitCmBtn = document.getElementById('eaUnitCm');
+    var unitInBtn = document.getElementById('eaUnitIn');
+    if (unitCmBtn) unitCmBtn.addEventListener('click', function () { state.unit = 'cm'; updateAll(true); });
+    if (unitInBtn) unitInBtn.addEventListener('click', function () { state.unit = 'in'; updateAll(true); });
+
+    var toggleFixedBtn = document.getElementById('eaToggleFixed');
+    if (toggleFixedBtn) {
+      toggleFixedBtn.addEventListener('click', function () {
+        state.showFixed = !state.showFixed;
+        toggleFixedBtn.setAttribute('aria-pressed', state.showFixed ? 'true' : 'false');
+        updateAll(false);
+      });
+    }
+
+    document.querySelectorAll('.filter-tab').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        markLivePreviewOnce();
+        state.filter = btn.getAttribute('data-filter') || 'all';
+        document.querySelectorAll('.filter-tab').forEach(function (b) {
+          b.setAttribute('aria-pressed', b === btn ? 'true' : 'false');
+        });
+        updateAll(false);
+      });
+    });
+
+    document.querySelectorAll('.sort-tab').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        markLivePreviewOnce();
+        var nextSort = btn.getAttribute('data-sort') || 'flagship';
+        state.sort = nextSort === 'price' || nextSort === 'load' ? nextSort : 'flagship';
+        document.querySelectorAll('.sort-tab').forEach(function (b) {
+          b.setAttribute('aria-pressed', b === btn ? 'true' : 'false');
+        });
+        updateAll(false);
+      });
+    });
+
+    var searchInput = document.getElementById('eaGearSearch');
+    if (searchInput) {
+      searchInput.addEventListener('input', function () {
+        markLivePreviewOnce();
+        state.search = searchInput.value || '';
+        updateAll(false);
+      });
+    }
+
+    var clearPinBtn = document.getElementById('eaClearPin');
+    if (clearPinBtn) {
+      clearPinBtn.addEventListener('click', function () {
+        state.pinnedModel = '';
+        updateAll(true);
+      });
+    }
+
+    var pngBtn = document.getElementById('eaExportPng');
+    if (pngBtn) pngBtn.addEventListener('click', function () { markLivePreviewOnce(); buildBlueprintPng('landscape'); });
+
+    var socialBtn = document.getElementById('eaExportSocial45');
+    if (socialBtn) socialBtn.addEventListener('click', function () { markLivePreviewOnce(); buildBlueprintPng('social45'); });
+
+    var svgBtn = document.getElementById('eaExportSvg');
+    if (svgBtn) svgBtn.addEventListener('click', function () { markLivePreviewOnce(); exportElevationSvg(); });
+
+    var stipendBtn = document.getElementById('eaPrintStipend');
+    if (stipendBtn) {
+      stipendBtn.addEventListener('click', function () {
+        markLivePreviewOnce();
+        updateAll(false);
+        try { window.print(); } catch (e) {}
+      });
+    }
+
+    var redditBtn = document.getElementById('eaCopyReddit');
+    if (redditBtn) {
+      redditBtn.addEventListener('click', function () {
+        markLivePreviewOnce();
+        var bio = computeBio();
+        var scored = CATALOG.map(function (item) { return { item: item, fit: scoreItem(item, bio) }; })
+          .sort(function (a, b) { return compareScored(a, b, 'flagship'); });
+        var topChairs = scored.filter(function (x) { return x.item.category === 'chair'; }).slice(0, 2);
+        var topDesks = scored.filter(function (x) { return x.item.category === 'desk'; }).slice(0, 2);
+        var shrugStatus = bio.fixedDeskDeltaCm > 2.5
+          ? '+' + bio.fixedDeskDeltaCm + ' cm too high (Footrest +' + bio.fixedDeskDeltaCm + ' cm or 58 cm BIFMA desk advised)'
+          : bio.fixedDeskDeltaCm < -2.5
+            ? bio.fixedDeskDeltaCm + ' cm too low'
+            : (bio.fixedDeskDeltaCm > 0 ? '+' : '') + bio.fixedDeskDeltaCm + ' cm (Optimal)';
+        var basePath = UI.lang && UI.lang !== 'en' ? '/' + UI.lang + '/' : '/';
+        var deepLink = 'https://ergoatlas.com' + basePath + '?h=' + bio.heightCm + '&w=' + bio.weightKg + '&shoe=' + bio.shoeCm + '&prop=' + bio.proportion + '&mon=' + bio.monitor.inches + '&desk=' + bio.fixedDeskCm + '&top=' + bio.desktopThicknessCm;
+
+        var lines = [
+          '| Workstation Metric | Metric | Imperial |',
+          '| :--- | ---: | ---: |',
+          '| Stature / Weight (+' + bio.shoeCm + ' cm shoe) | ' + bio.heightCm + ' cm · ' + bio.weightKg + ' kg | ' + fmtHeightImp(bio.heightCm) + ' · ' + kgToLb(bio.weightKg) + ' lb |',
+          '| Target Seat Height | ' + bio.poplitealHeightCm + ' cm | ' + cmToIn(bio.poplitealHeightCm) + '" |',
+          '| Target Seat Depth | ' + bio.buttockPoplitealCm + ' cm | ' + cmToIn(bio.buttockPoplitealCm) + '" |',
+          '| Seated Desk Height | ' + bio.sittingElbowCm + ' cm | ' + cmToIn(bio.sittingElbowCm) + '" |',
+          '| Standing Desk Height | ' + bio.standingElbowCm + ' cm | ' + cmToIn(bio.standingElbowCm) + '" |',
+          '| Monitor Top Bezel (' + bio.monitor.inches + '" Seated) | ' + bio.monitorTopBezelSitCm + ' cm | ' + cmToIn(bio.monitorTopBezelSitCm) + '" |',
+          '| Fixed ' + bio.fixedDeskCm + ' cm Desk Shrug-Tax | ' + shrugStatus + ' | — |',
+          '| 2D Aeron / Secretlab Verdict | Aeron Size ' + bio.aeronSize + ' / TITAN Evo ' + bio.secretlabSize + ' | — |',
+          '',
+          '**Top Verified Chairs:** ' + topChairs.map(function (r) { return r.item.name + ' (Fit ' + r.fit.score + '/100, ' + r.item.priceLabel + ')'; }).join(' · '),
+          '**Top Verified Standing Desks (' + Math.round(bio.desktopThicknessCm * 10) + ' mm top):** ' + topDesks.map(function (r) { return r.item.name + ' (Fit ' + r.fit.score + '/100, ' + r.item.priceLabel + ')'; }).join(' · '),
+          '',
+          '_Calculated via ErgoAtlas (ANSI/BIFMA G1-2013 & ISO 9241-5): ' + deepLink + '_',
+        ];
+        safeCopyText(lines.join('\n')).then(function (ok) { showToast(ok ? UI.copied + ' (Markdown)' : (UI.toastCopyFailed || 'Copy failed')); });
+      });
+    }
+
+    var shareBtn = document.getElementById('eaCopyShare');
+    if (shareBtn) {
+      shareBtn.addEventListener('click', function () {
+        markLivePreviewOnce();
+        syncUrl();
+        safeCopyText(location.href).then(function (ok) { showToast(ok ? UI.copied : (UI.toastCopyFailed || 'Copy failed')); });
+      });
+    }
+
+    var embedBtn = document.getElementById('eaCopyEmbed');
+    if (embedBtn) {
+      embedBtn.addEventListener('click', function () {
+        markLivePreviewOnce();
+        var bio = computeBio();
+        var basePath = UI.lang && UI.lang !== 'en' ? '/' + UI.lang + '/' : '/';
+        var embedUrl = 'https://ergoatlas.com' + basePath + '?embed=1&h=' + bio.heightCm + '&w=' + bio.weightKg + '&shoe=' + bio.shoeCm + '&prop=' + bio.proportion + '&mon=' + bio.monitor.inches + '&unit=' + state.unit + '&desk=' + bio.fixedDeskCm + '&top=' + bio.desktopThicknessCm;
+        var snippet = '<iframe src="' + embedUrl + '" width="100%" height="700" style="border:1px solid #ddd;border-radius:4px" loading="lazy" title="ErgoAtlas 1:1 Workstation Biomechanics Studio"></iframe>';
+        safeCopyText(snippet).then(function (ok) { showToast(ok ? UI.copied + ' (iframe)' : (UI.toastCopyFailed || 'Copy failed')); });
+      });
+    }
+
+    var nativeShareBtn = document.getElementById('eaNativeShare');
+    if (
+      nativeShareBtn &&
+      typeof navigator.share === 'function' &&
+      window.matchMedia &&
+      window.matchMedia('(pointer: coarse)').matches
+    ) {
+      nativeShareBtn.hidden = false;
+      nativeShareBtn.addEventListener('click', function () {
+        markLivePreviewOnce();
+        syncUrl();
+        var bio = computeBio();
+        navigator.share({
+          title: 'ErgoAtlas ' + bio.heightCm + ' cm',
+          text: (UI.seatLabel || 'Seat') + ' ' + fmtLen(bio.poplitealHeightCm) + ' · ' + (UI.seatedLabel || 'Seated') + ' ' + fmtLen(bio.sittingElbowCm) + ' · ' + (UI.standingLabel || 'Standing') + ' ' + fmtLen(bio.standingElbowCm),
+          url: location.href,
+        }).catch(function () {});
+      });
+    }
+
+    updateAll(false);
+  })();
+</script>

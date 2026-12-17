@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <rect x="2" y="2" width="60" height="60" rx="12" fill="#F5F5F3" stroke="#DDDCD6" stroke-width="2" />
+  <!-- Subtle architectural calibration crosshair axis -->
+  <line x1="12" y1="28" x2="52" y2="28" stroke="#C85A32" stroke-opacity="0.28" stroke-width="1.25" stroke-dasharray="2.5 2.5" />
+  <line x1="12" y1="49" x2="52" y2="49" stroke="#111111" stroke-opacity="0.18" stroke-width="1.25" />
+  <!-- Ergonomic Chair Geometric Orthographic Profile -->
+  <path d="M16 16 C15 23, 17 29, 18.5 36.5 H31.5" fill="none" stroke="#111111" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round" />
+  <line x1="25" y1="36.5" x2="25" y2="49" stroke="#111111" stroke-width="3.4" stroke-linecap="round" />
+  <line x1="16.5" y1="49" x2="33.5" y2="49" stroke="#111111" stroke-width="3.4" stroke-linecap="round" />
+  <!-- Cantilevered Standing Desk + Monitor Mast -->
+  <line x1="35" y1="28" x2="50.5" y2="28" stroke="#111111" stroke-width="3.6" stroke-linecap="round" />
+  <line x1="46" y1="28" x2="46" y2="49" stroke="#111111" stroke-width="3.4" stroke-linecap="round" />
+  <line x1="40.5" y1="49" x2="51.5" y2="49" stroke="#111111" stroke-width="3.4" stroke-linecap="round" />
+  <line x1="48" y1="15.5" x2="48" y2="23.5" stroke="#111111" stroke-width="3.2" stroke-linecap="round" />
+  <!-- Leica Vermilion-Bronze Focal Calibration Dot -->
+  <circle cx="35" cy="28" r="4.2" fill="#C85A32" />
+</svg>

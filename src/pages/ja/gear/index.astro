@@ -1,0 +1,332 @@
+---
+import BaseLayout from '../../../layouts/BaseLayout.astro';
+import { SITE } from '../../../config/site';
+import {
+  ERGO_ITEMS,
+  CHAIRS,
+  DESKS,
+  WORKBENCH_BOUNDS,
+  formatPrice,
+  type ErgonomicItem,
+} from '../../../data/ergoData';
+import { LOCALES, REGIONAL_DEALERS } from '../../../data/i18n';
+
+const locale = LOCALES.ja;
+const title = '全36機種 オフィスチェア＆昇降デスク一覧（国内正規）| ErgoAtlas';
+const description =
+  'オカムラ・アーロン・リープV2・FlexiSpot E7など全36機種の座面高・昇降範囲・耐荷重・保証年数・日本円目安価格と国内100V正規販売店一覧。';
+
+const bifmaCount = DESKS.filter((d) => d.bifmaCompliant).length;
+const dealersJp = REGIONAL_DEALERS.ja;
+
+function getMidHeight(item: ErgonomicItem): number {
+  if (item.category === 'chair') {
+    const raw = Math.round(((item.fitHeightMinCm ?? 160) + (item.fitHeightMaxCm ?? 190)) / 2);
+    return Math.max(WORKBENCH_BOUNDS.heightMinCm, Math.min(WORKBENCH_BOUNDS.heightMaxCm, raw));
+  }
+  return item.bifmaCompliant ? 163 : (item.deskHeightMaxCm ?? 125) >= 128 ? 191 : 175;
+}
+
+const hreflangLinks = [
+  { lang: 'en', href: `${SITE.url}/gear/` },
+  { lang: 'de', href: `${SITE.url}/de/geraete/` },
+  { lang: 'fr', href: `${SITE.url}/fr/equipements/` },
+  { lang: 'ja', href: `${SITE.url}/ja/gear/` },
+  { lang: 'x-default', href: `${SITE.url}/gear/` },
+];
+
+const itemListLd = {
+  '@context': 'https://schema.org',
+  '@type': 'ItemList',
+  name: 'ErgoAtlas JP — 全36機種 オフィスチェア・電動昇降デスク実測一覧',
+  numberOfItems: ERGO_ITEMS.length,
+  itemListElement: ERGO_ITEMS.map((item, idx) => ({
+    '@type': 'ListItem',
+    position: idx + 1,
+    name: item.name,
+    url: `${SITE.url}/gear/${item.slug}/`,
+  })),
+};
+
+const breadcrumbLd = {
+  '@context': 'https://schema.org',
+  '@type': 'BreadcrumbList',
+  itemListElement: [
+    { '@type': 'ListItem', position: 1, name: 'トップ (日本語)', item: `${SITE.url}/ja/` },
+    { '@type': 'ListItem', position: 2, name: '全36機種一覧 (JP)', item: `${SITE.url}/ja/gear/` },
+  ],
+};
+---
+
+<BaseLayout
+  title={title}
+  description={description}
+  canonical={`${SITE.url}/ja/gear/`}
+  lang="ja"
+  hreflangLinks={hreflangLinks}
+  pageType="gear-index-ja"
+  hideNextSteps={true}
+  jsonLd={[itemListLd, breadcrumbLd]}
+>
+  <article class="ea-shell">
+    <section class="ea-section" data-track-sec="ja_gear_hero">
+      <div class="ea-eyebrow-row">
+        <span class="ea-eyebrow">日本国内スペック一覧 · ISO 9241-5 / BIFMA G1-2013 準拠</span>
+        <div class="ea-locale-pills" aria-label="言語切替">
+          <a href="/gear/" class="ea-pill">EN · USD</a>
+          <a href="/de/geraete/" class="ea-pill">DE · EUR</a>
+          <a href="/fr/equipements/" class="ea-pill">FR · EUR</a>
+          <a href="/ja/gear/" class="ea-pill ea-pill-active">JA · JPY</a>
+        </div>
+      </div>
+
+      <h1 class="ea-h1">全36機種 オフィスチェア＆電動昇降デスク一覧</h1>
+      <p class="ea-lead">
+        メーカー公表の可動域データに基づく全36機種データベース：
+        <strong>オフィスチェア{CHAIRS.length}機種</strong>（座面高37.5–55.5 cm・座面奥行38.1–50.0 cm）と
+        <strong>電動昇降デスク{DESKS.length}機種</strong>（昇降範囲57.4–132.1 cm・うち低床BIFMA適合{bifmaCount}機種）。日本円目安価格と国内100V正規取扱店リンクを掲載しています。
+      </p>
+
+      <div class="ea-cta-bar">
+        <a href="/ja/#studio" class="ea-btn-primary">1:1 人体寸法スタジオで適合診断 →</a>
+        <a href="/benchmarks/" class="ea-btn-ghost">2026年 身長別ベンチマーク表</a>
+      </div>
+    </section>
+
+    <section class="ea-section" data-track-sec="ja_dealers_strip">
+      <span class="ea-eyebrow">日本国内100V対応・正規販売チャネル</span>
+      <h2 class="ea-h2">{locale.sections.dealerHeading}</h2>
+      <p class="ea-disclosure ea-disclosure-top">{locale.sections.dealerDisclaimer}</p>
+      <div class="ea-dealer-grid">
+        {dealersJp.map((d) => (
+          <a
+            href={`/api/go?p=${d.slug}&pos=ja_catalog_top`}
+            target="_blank"
+            rel="sponsored nofollow noopener"
+            class="ea-dealer-card"
+          >
+            <span class="ea-eyebrow">{d.region}</span>
+            <strong>{d.name}</strong>
+            <span class="ea-dealer-sub">{d.badge}</span>
+            <span class="ea-dealer-cta">{d.ctaLabel}</span>
+          </a>
+        ))}
+      </div>
+    </section>
+
+    <section class="ea-section" data-track-sec="ja_gear_catalog">
+      <div class="ea-toolbar">
+        <div class="ea-filter-group" role="group" aria-label="機種を絞り込む">
+          <button type="button" class="ea-filter-btn is-active" data-filter="all" aria-pressed="true">すべて ({ERGO_ITEMS.length})</button>
+          <button type="button" class="ea-filter-btn" data-filter="chair" aria-pressed="false">チェア ({CHAIRS.length})</button>
+          <button type="button" class="ea-filter-btn" data-filter="desk" aria-pressed="false">昇降デスク ({DESKS.length})</button>
+          <button type="button" class="ea-filter-btn" data-filter="bifma" aria-pressed="false">低床BIFMA ≤ 58 cm ({bifmaCount})</button>
+        </div>
+        <div class="ea-search-wrap">
+          <label for="ja-gear-search" class="sr-only">メーカー名やモデル名で検索</label>
+          <input
+            id="ja-gear-search"
+            name="ja_gear_search"
+            type="search"
+            placeholder="メーカー・機種名で絞り込み…"
+            class="ea-search-input"
+            autocomplete="off"
+          />
+        </div>
+      </div>
+
+      <p id="ja-gear-count-status" class="ea-status-line" aria-live="polite">
+        全 {ERGO_ITEMS.length} 機種を表示中 · 日本円目安価格および国内正規チャネル
+      </p>
+
+      <div id="ja-gear-grid" class="ea-card-grid">
+        {ERGO_ITEMS.map((item) => {
+          const isChair = item.category === 'chair';
+          const midH = getMidHeight(item);
+          return (
+            <div
+              class="ea-card"
+              data-category={item.category}
+              data-bifma={item.bifmaCompliant ? '1' : '0'}
+              data-search={`${item.name} ${item.brand} ${isChair ? 'チェア 椅子' : 'デスク 昇降'}`.toLowerCase()}
+            >
+              <div class="ea-card-top">
+                <span class="ea-tag">
+                  {item.brand} · {isChair ? 'オフィスチェア' : '電動昇降デスク'}
+                  {item.regionalAvailability === 'us-direct' && <span class="ea-ship-tag">米国直送</span>}
+                </span>
+                <span class="ea-mono-price">{formatPrice(item, 'ja')}</span>
+              </div>
+
+              <h3 class="ea-card-title">
+                <a href={`/gear/${item.slug}/`}>{item.name}</a>
+              </h3>
+
+              <p class="ea-card-spec">
+                {isChair
+                  ? `座面高 ${item.seatHeightMinCm}–${item.seatHeightMaxCm} cm · 奥行 ${item.seatDepthMinCm === item.seatDepthMaxCm ? `${item.seatDepthMinCm} cm 固定` : `${item.seatDepthMinCm}–${item.seatDepthMaxCm} cm`}`
+                  : `昇降 ${item.deskHeightMinCm}–${item.deskHeightMaxCm} cm · ${item.frameColumns}脚 ${item.stageCount}段ピラミッド`}
+              </p>
+
+              <dl class="ea-mini-meta">
+                <div>
+                  <dt>保証</dt>
+                  <dd>{item.warrantyYears}年</dd>
+                </div>
+                <div>
+                  <dt>耐荷重</dt>
+                  <dd>{item.maxLoadKg} kg</dd>
+                </div>
+                <div>
+                  <dt>{isChair ? '適合身長' : '規格・奥行'}</dt>
+                  <dd>
+                    {isChair
+                      ? `${item.fitHeightMinCm}–${item.fitHeightMaxCm} cm`
+                      : item.bifmaCompliant
+                        ? `BIFMA · ${item.desktopDepthCm} cm`
+                        : `奥行 ${item.desktopDepthCm} cm`}
+                  </dd>
+                </div>
+              </dl>
+
+              <div class="ea-card-actions">
+                <a
+                  href={`/api/go?p=${item.regionalDealers.jp}&q=${item.slug}&pos=ja_catalog_card`}
+                  target="_blank"
+                  rel="sponsored nofollow noopener"
+                  class="ea-btn-primary"
+                >
+                  国内価格を見る →
+                </a>
+                <a href={`/ja/?h=${midH}&model=${item.slug}#studio`} class="ea-btn-ghost">1:1検証</a>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      <div id="eaCatalogEmpty" class="ea-empty-state" hidden>
+        <p class="ea-empty-title">条件に一致する機種が見つかりませんでした</p>
+        <p class="ea-empty-sub">検索キーワードを消去するか、フィルターをリセットして全36機種を表示してください。</p>
+        <button type="button" id="eaResetFilters" class="ea-btn-primary ea-reset-btn">フィルターをリセット</button>
+      </div>
+    </section>
+  </article>
+</BaseLayout>
+
+<script is:inline>
+  (function () {
+    var btns = Array.prototype.slice.call(document.querySelectorAll('.ea-filter-btn'));
+    var input = document.getElementById('ja-gear-search');
+    var cards = Array.prototype.slice.call(document.querySelectorAll('#ja-gear-grid .ea-card'));
+    var status = document.getElementById('ja-gear-count-status');
+    var emptyEl = document.getElementById('eaCatalogEmpty');
+    var resetBtn = document.getElementById('eaResetFilters');
+    var active = 'all';
+
+    function apply() {
+      var q = (input && input.value ? input.value : '').trim().toLowerCase();
+      var visible = 0;
+      cards.forEach(function (card) {
+        var cat = card.getAttribute('data-category');
+        var bifma = card.getAttribute('data-bifma') === '1';
+        var hay = card.getAttribute('data-search') || '';
+        var ok =
+          (active === 'all' ||
+            (active === 'chair' && cat === 'chair') ||
+            (active === 'desk' && cat === 'desk') ||
+            (active === 'bifma' && bifma)) &&
+          (!q || hay.indexOf(q) !== -1);
+        card.style.display = ok ? '' : 'none';
+        if (ok) visible++;
+      });
+      if (emptyEl) emptyEl.hidden = visible > 0;
+      if (status) {
+        status.textContent = cards.length + '機種中 ' + visible + '機種を表示中 · 日本円目安価格および国内正規チャネル';
+      }
+    }
+
+    function setFilter(next) {
+      active = next || 'all';
+      btns.forEach(function (x) {
+        var isAct = (x.getAttribute('data-filter') || 'all') === active;
+        x.classList.toggle('is-active', isAct);
+        x.setAttribute('aria-pressed', isAct ? 'true' : 'false');
+      });
+      apply();
+    }
+
+    btns.forEach(function (b) {
+      b.addEventListener('click', function () {
+        setFilter(b.getAttribute('data-filter') || 'all');
+      });
+    });
+    if (input) input.addEventListener('input', apply);
+    if (resetBtn) {
+      resetBtn.addEventListener('click', function () {
+        if (input) input.value = '';
+        setFilter('all');
+        if (input) input.focus();
+      });
+    }
+  })();
+</script>
+
+<style>
+  .ea-shell { max-width: 74rem; margin: 0 auto; padding: 2.5rem 1.25rem 4.5rem; color: var(--ink); font-family: var(--font-sans); }
+  .ea-section { padding-bottom: 2.5rem; margin-bottom: 2.5rem; border-bottom: 1px solid var(--hairline, var(--border)); }
+  .ea-section:last-child { border-bottom: none; margin-bottom: 0; padding-bottom: 0; }
+  .ea-eyebrow-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; margin-bottom: 1rem; }
+  .ea-eyebrow { display: block; font-family: var(--font-mono); font-size: 0.68rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-3, var(--muted)); }
+  .ea-locale-pills { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+  .ea-pill { font-family: var(--font-mono); font-size: 0.7rem; padding: 0.25rem 0.6rem; border: 1px solid var(--hairline, var(--border)); color: var(--ink-2, var(--muted)); text-decoration: none; border-radius: 999px; }
+  .ea-pill:hover, .ea-pill-active { border-color: var(--accent); color: var(--ink); background: color-mix(in srgb, var(--accent) 12%, transparent); }
+  .ea-h1 { font-family: var(--font-serif, 'Instrument Serif', Georgia, serif); font-size: clamp(1.85rem, 3.8vw, 2.85rem); line-height: 1.2; font-weight: 500; margin: 0 0 1rem; }
+  .ea-h2 { font-family: var(--font-serif, 'Instrument Serif', Georgia, serif); font-size: clamp(1.35rem, 2.2vw, 1.8rem); font-weight: 500; margin: 0.35rem 0 1rem; }
+  .ea-lead { max-width: 52rem; font-size: 0.96rem; line-height: 1.75; color: var(--ink-2, var(--muted)); margin: 0 0 1.4rem; }
+  .ea-lead strong { color: var(--ink); }
+  .ea-cta-bar { display: flex; flex-wrap: wrap; gap: 0.7rem; }
+  .ea-btn-primary { display: inline-flex; align-items: center; justify-content: center; padding: 0.6rem 1.05rem; background: var(--accent-btn, #A84422); color: var(--accent-btn-ink, #ffffff); font-size: 0.82rem; font-weight: 600; text-decoration: none; border: none; cursor: pointer; }
+  :global(html[data-theme='noir']) .ea-btn-primary, :global(html[data-theme='dark']) .ea-btn-primary { background: #D96B43; color: #0E0E0D; }
+  .ea-btn-primary:hover { filter: brightness(0.92); }
+  .ea-btn-ghost { display: inline-flex; align-items: center; justify-content: center; padding: 0.6rem 0.9rem; border: 1px solid var(--hairline, var(--border)); background: var(--bg-stage, var(--surface)); color: var(--ink); font-family: var(--font-mono); font-size: 0.74rem; text-decoration: none; }
+  .ea-btn-ghost:hover { border-color: var(--accent); }
+  .ea-dealer-grid { display: grid; grid-template-columns: repeat(1, minmax(0, 1fr)); gap: 0.85rem; }
+  @media (min-width: 768px) { .ea-dealer-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  .ea-dealer-card { display: flex; flex-direction: column; gap: 0.3rem; background: var(--bg-stage, var(--surface)); border: 1px solid var(--hairline, var(--border)); padding: 1.05rem; text-decoration: none; color: var(--ink); }
+  .ea-dealer-card:hover { border-color: var(--accent); }
+  .ea-dealer-sub { font-size: 0.8rem; color: var(--ink-2, var(--muted)); flex: 1; }
+  .ea-dealer-cta { font-family: var(--font-mono); font-size: 0.74rem; color: var(--accent); margin-top: 0.3rem; }
+  .ea-disclosure { font-size: 0.76rem; color: var(--ink-3, var(--muted)); margin: 0.9rem 0 0; }
+  .ea-disclosure-top { margin: 0 0 1rem; }
+  .ea-status-line { font-family: var(--font-mono); font-size: 0.74rem; color: var(--ink-3, var(--muted)); margin: 0 0 1.1rem; }
+  .ea-ship-tag { display: inline-block; margin-left: 0.35rem; padding: 0.08rem 0.35rem; font-size: 0.62rem; border: 1px solid var(--hairline, var(--border)); color: var(--ink-2, var(--muted)); }
+  .ea-empty-state { margin-top: 1.25rem; padding: 2rem 1.25rem; text-align: center; background: var(--bg-stage, var(--surface)); border: 1px dashed var(--hairline, var(--border)); }
+  .ea-empty-title { font-family: var(--font-serif, 'Instrument Serif', Georgia, serif); font-size: 1.35rem; color: var(--ink); margin: 0 0 0.4rem; }
+  .ea-empty-sub { font-size: 0.86rem; color: var(--ink-2, var(--muted)); margin: 0 0 1rem; }
+  .ea-reset-btn { padding: 0.6rem 1.2rem; }
+  .ea-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.9rem; margin-bottom: 1.25rem; }
+  .ea-filter-group { display: flex; flex-wrap: wrap; gap: 0.45rem; }
+  .ea-filter-btn { font-family: var(--font-mono); font-size: 0.72rem; padding: 0.45rem 0.75rem; background: var(--bg-stage, var(--surface)); color: var(--ink-2, var(--muted)); border: 1px solid var(--hairline, var(--border)); cursor: pointer; }
+  .ea-filter-btn:hover, .ea-filter-btn.is-active { border-color: var(--accent); color: var(--ink); background: color-mix(in srgb, var(--accent) 12%, transparent); }
+  .ea-search-wrap { flex: 1 1 13rem; max-width: 18rem; }
+  .ea-search-input { width: 100%; padding: 0.5rem 0.75rem; font-size: 0.84rem; background: var(--bg-stage, var(--surface)); color: var(--ink); border: 1px solid var(--hairline, var(--border)); }
+  .ea-card-grid { display: grid; grid-template-columns: repeat(1, minmax(0, 1fr)); gap: 1rem; }
+  @media (min-width: 640px) { .ea-card-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (min-width: 1024px) { .ea-card-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  .ea-card { background: var(--bg-stage, var(--surface)); border: 1px solid var(--hairline, var(--border)); padding: 1.15rem; display: flex; flex-direction: column; gap: 0.6rem; }
+  .ea-card:hover { border-color: var(--accent); }
+  .ea-card-top { display: flex; justify-content: space-between; align-items: baseline; gap: 0.5rem; }
+  .ea-tag { font-family: var(--font-mono); font-size: 0.68rem; color: var(--ink-3, var(--muted)); }
+  .ea-mono-price { font-family: var(--font-mono); font-size: 0.85rem; font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
+  .ea-card-title { font-family: var(--font-serif, 'Instrument Serif', Georgia, serif); font-size: 1.22rem; font-weight: 500; line-height: 1.25; margin: 0; }
+  .ea-card-title a { color: var(--ink); text-decoration: none; }
+  .ea-card-title a:hover { color: var(--accent); }
+  .ea-card-spec { font-family: var(--font-mono); font-size: 0.74rem; color: var(--accent); margin: 0; }
+  .ea-mini-meta { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.4rem; border-top: 1px solid var(--hairline, var(--border)); padding-top: 0.6rem; margin: 0.25rem 0 0; }
+  .ea-mini-meta dt { font-family: var(--font-mono); font-size: 0.63rem; color: var(--ink-3, var(--muted)); }
+  .ea-mini-meta dd { font-family: var(--font-mono); font-size: 0.75rem; color: var(--ink); margin: 0.1rem 0 0; }
+  .ea-card-actions { display: flex; gap: 0.5rem; margin-top: 0.35rem; }
+  .ea-card-actions .ea-btn-primary { flex: 1; padding: 0.5rem 0.7rem; }
+  .ea-card-actions .ea-btn-ghost { padding: 0.5rem 0.65rem; }
+</style>

@@ -1,0 +1,374 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { SITE } from '../../config/site';
+import {
+  HEIGHT_PROFILES,
+  SPEC_VERIFIED_DATE,
+  SPEC_VERIFIED_ISO,
+  computeBiomechanics,
+  cmToInches,
+} from '../../data/ergoData';
+
+const title = 'Desk & Chair Height Chart (152–196 cm) | ErgoAtlas';
+const description =
+  '18 anthropometric height guides (152–196 cm) with exact BIFMA G1-2013 seat height, sitting/standing desk elevations, and matched hardware.';
+
+const rows = HEIGHT_PROFILES.map((profile) => {
+  const bio = computeBiomechanics({
+    heightCm: profile.heightCm,
+    shoeCm: 2.5,
+    proportion: 'balanced',
+    monitorInches: profile.heightCm >= 183 ? 32 : 27,
+    fixedDeskCm: 74,
+  });
+  return { profile, bio };
+});
+
+const itemListLd = {
+  '@context': 'https://schema.org',
+  '@type': 'ItemList',
+  name: 'ErgoAtlas 18 Height-Specific Workstation Geometry Guides',
+  dateModified: SPEC_VERIFIED_ISO,
+  numberOfItems: HEIGHT_PROFILES.length,
+  itemListElement: HEIGHT_PROFILES.map((p, idx) => ({
+    '@type': 'ListItem',
+    position: idx + 1,
+    name: `${p.imperialLabel} (${p.heightCm} cm) Desk & Chair Height`,
+    url: `${SITE.url}/height/${p.slug}/`,
+  })),
+};
+
+const breadcrumbLd = {
+  '@context': 'https://schema.org',
+  '@type': 'BreadcrumbList',
+  itemListElement: [
+    { '@type': 'ListItem', position: 1, name: 'Home', item: `${SITE.url}/` },
+    { '@type': 'ListItem', position: 2, name: 'By Height', item: `${SITE.url}/height/` },
+  ],
+};
+---
+
+<BaseLayout
+  title={title}
+  description={description}
+  canonical={`${SITE.url}/height/`}
+  pageType="height-index"
+  jsonLd={[itemListLd, breadcrumbLd]}
+>
+  <article class="ea-shell">
+    <section class="ea-section" data-track-sec="height_index_hero">
+      <div class="ea-eyebrow-row">
+        <span class="ea-eyebrow">ANTHROPOMETRIC DIRECTORY · 5'0" TO 6'5" (152–196 CM)</span>
+        <span class="ea-verified-stamp">Spec Sheets Verified: {SPEC_VERIFIED_DATE}</span>
+      </div>
+      <h1 class="ea-h1">Desk &amp; Chair Height Guides by Stature</h1>
+      <p class="ea-lead">
+        Computed from BIFMA G1-2013 and ISO 9241-5 anthropometric equations (+2.5 cm indoor footwear, balanced proportion): seated desk targets span <strong>60.4 cm at 5'0"</strong> to <strong>77.2 cm at 6'5"</strong>, while standing elbows climb from <strong>97.5 cm to 125.0 cm</strong>. Select your exact stature below to inspect fixed-desk traps and top-scoring chairs and desks.
+      </p>
+      <div class="ea-cta-row">
+        <a href="/#studio" class="ea-btn-primary">Open Custom Height Studio (145–208 cm) →</a>
+        <a href="/benchmarks/" class="ea-btn-ghost">View Full 2026 Dataset Table</a>
+      </div>
+    </section>
+
+    <section class="ea-section" data-track-sec="height_index_table">
+      <span class="ea-eyebrow">ALL 18 STATURE PROFILES · QUICK LOOKUP</span>
+      <h2 class="ea-h2">Instant BIFMA G1-2013 Geometry Table</h2>
+      <div class="ea-table-wrap">
+        <table class="ea-table">
+          <thead>
+            <tr>
+              <th>Height</th>
+              <th>Seat Height</th>
+              <th>Sitting Desk</th>
+              <th>Standing Desk</th>
+              <th>Top Bezel (Sit)</th>
+              <th>vs 74 cm Desk</th>
+              <th>Aeron / TITAN</th>
+              <th>Guide</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map(({ profile, bio }) => (
+              <tr>
+                <td class="ea-mono-cell">
+                  <a href={`/height/${profile.slug}/`} class="ea-table-link">
+                    <strong>{profile.imperialLabel}</strong> ({profile.heightCm} cm)
+                  </a>
+                </td>
+                <td class="ea-mono-cell">{bio.poplitealHeightCm} cm ({cmToInches(bio.poplitealHeightCm)}")</td>
+                <td class="ea-mono-cell">{bio.sittingElbowCm} cm ({cmToInches(bio.sittingElbowCm)}")</td>
+                <td class="ea-mono-cell">{bio.standingElbowCm} cm ({cmToInches(bio.standingElbowCm)}")</td>
+                <td class="ea-mono-cell">{bio.monitorTopBezelSitCm} cm</td>
+                <td class="ea-mono-cell">
+                  <span class={Math.abs(bio.fixedDeskDeltaCm) > 3.5 ? 'ea-delta-warn' : 'ea-delta-ok'}>
+                    {bio.fixedDeskDeltaCm > 0 ? `+${bio.fixedDeskDeltaCm}` : bio.fixedDeskDeltaCm} cm
+                  </span>
+                </td>
+                <td class="ea-mono-cell">Size {bio.recommendedAeronSize} / {bio.recommendedSecretlabSize}</td>
+                <td>
+                  <a href={`/height/${profile.slug}/`} class="ea-mini-link">Inspect →</a>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="ea-section" data-track-sec="height_index_cards">
+      <span class="ea-eyebrow">INDIVIDUAL STATURE DOSSIERS</span>
+      <h2 class="ea-h2">Jump to Your Exact Height Profile</h2>
+      <div class="ea-height-grid">
+        {rows.map(({ profile, bio }) => (
+          <a href={`/height/${profile.slug}/`} class="ea-height-card">
+            <div class="ea-hc-top">
+              <strong>{profile.imperialLabel}</strong>
+              <span>{profile.heightCm} cm</span>
+            </div>
+            <div class="ea-hc-nums">
+              <span>Sit: {bio.sittingElbowCm} cm</span>
+              <span>Stand: {bio.standingElbowCm} cm</span>
+            </div>
+            <p class="ea-hc-trap">{profile.trapAlert}</p>
+            <span class="ea-hc-cta">Full {profile.imperialLabel} Fit Guide →</span>
+          </a>
+        ))}
+      </div>
+    </section>
+  </article>
+</BaseLayout>
+
+<style>
+  .ea-shell {
+    max-width: 74rem;
+    margin: 0 auto;
+    padding: 2.5rem 1.25rem 4.5rem;
+    color: var(--ink);
+    font-family: var(--font-sans);
+  }
+  .ea-section {
+    padding-bottom: 2.75rem;
+    margin-bottom: 2.75rem;
+    border-bottom: 1px solid var(--hairline, var(--border));
+  }
+  .ea-section:last-child {
+    border-bottom: none;
+    margin-bottom: 0;
+    padding-bottom: 0;
+  }
+  .ea-eyebrow-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 1rem;
+    margin-bottom: 0.55rem;
+  }
+  .ea-eyebrow-row .ea-eyebrow {
+    margin-bottom: 0;
+  }
+  .ea-verified-stamp {
+    font-family: var(--font-mono);
+    font-size: 0.66rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    padding: 0.2rem 0.55rem;
+    border: 1px solid var(--hairline, var(--border));
+    background: var(--bg-stage, var(--surface));
+    color: var(--ink-2, var(--muted));
+  }
+  .ea-eyebrow {
+    display: block;
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--ink-3, var(--muted));
+    margin-bottom: 0.55rem;
+  }
+  .ea-h1 {
+    font-family: var(--font-serif, 'Instrument Serif', Georgia, serif);
+    font-size: clamp(2.1rem, 4.3vw, 3.3rem);
+    line-height: 1.08;
+    font-weight: 400;
+    letter-spacing: -0.02em;
+    margin: 0 0 1rem;
+  }
+  .ea-h2 {
+    font-family: var(--font-serif, 'Instrument Serif', Georgia, serif);
+    font-size: clamp(1.5rem, 2.5vw, 2.05rem);
+    font-weight: 400;
+    margin: 0 0 1.2rem;
+  }
+  .ea-lead {
+    max-width: 52rem;
+    font-size: 1rem;
+    line-height: 1.65;
+    color: var(--ink-2, var(--muted));
+    margin: 0 0 1.4rem;
+  }
+  .ea-lead strong {
+    color: var(--ink);
+  }
+  .ea-cta-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.7rem;
+  }
+  .ea-btn-primary {
+    padding: 0.7rem 1.2rem;
+    background: var(--accent-btn, #A84422);
+    color: var(--accent-btn-ink, #ffffff);
+    font-size: 0.85rem;
+    font-weight: 600;
+    text-decoration: none;
+  }
+  :global(html[data-theme='noir']) .ea-btn-primary,
+  :global(html[data-theme='dark']) .ea-btn-primary {
+    background: #D96B43;
+    color: #0E0E0D;
+  }
+  .ea-btn-primary:hover {
+    filter: brightness(0.92);
+  }
+  .ea-btn-ghost {
+    padding: 0.7rem 1.15rem;
+    border: 1px solid var(--hairline, var(--border));
+    background: var(--bg-stage, var(--surface));
+    color: var(--ink);
+    font-family: var(--font-mono);
+    font-size: 0.76rem;
+    text-decoration: none;
+  }
+  .ea-btn-ghost:hover {
+    border-color: var(--accent);
+  }
+  .ea-table-wrap {
+    overflow-x: auto;
+    border: 1px solid var(--hairline, var(--border));
+    background: var(--bg-stage, var(--surface));
+  }
+  .ea-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.82rem;
+    text-align: left;
+  }
+  .ea-table th {
+    font-family: var(--font-mono);
+    font-size: 0.67rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--ink-3, var(--muted));
+    padding: 0.75rem 0.85rem;
+    border-bottom: 1px solid var(--hairline, var(--border));
+    white-space: nowrap;
+  }
+  .ea-table td {
+    padding: 0.7rem 0.85rem;
+    border-bottom: 1px solid var(--hairline, var(--border));
+    color: var(--ink-2, var(--muted));
+  }
+  .ea-table tr:last-child td {
+    border-bottom: none;
+  }
+  .ea-mono-cell {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    color: var(--ink) !important;
+    white-space: nowrap;
+  }
+  .ea-table-link {
+    color: var(--ink);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+  .ea-delta-warn {
+    color: #b45309;
+    font-weight: 600;
+  }
+  .ea-delta-ok {
+    color: #15803d;
+    font-weight: 600;
+  }
+  :global(html[data-theme='noir']) .ea-delta-warn,
+  :global(html[data-theme='dark']) .ea-delta-warn {
+    color: #fbbf24;
+  }
+  :global(html[data-theme='noir']) .ea-delta-ok,
+  :global(html[data-theme='dark']) .ea-delta-ok {
+    color: #4ade80;
+  }
+  .ea-mini-link {
+    font-family: var(--font-mono);
+    font-size: 0.74rem;
+    color: var(--accent);
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  .ea-height-grid {
+    display: grid;
+    grid-template-columns: repeat(1, minmax(0, 1fr));
+    gap: 0.9rem;
+  }
+  @media (min-width: 640px) {
+    .ea-height-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  @media (min-width: 1024px) {
+    .ea-height-grid {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+  .ea-height-card {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    background: var(--bg-stage, var(--surface));
+    border: 1px solid var(--hairline, var(--border));
+    padding: 1.15rem;
+    text-decoration: none;
+  }
+  .ea-height-card:hover {
+    border-color: var(--accent);
+  }
+  .ea-hc-top {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+  }
+  .ea-hc-top strong {
+    font-family: var(--font-serif, 'Instrument Serif', Georgia, serif);
+    font-size: 1.55rem;
+    font-weight: 400;
+    color: var(--ink);
+  }
+  .ea-hc-top span {
+    font-family: var(--font-mono);
+    font-size: 0.78rem;
+    color: var(--ink-3, var(--muted));
+  }
+  .ea-hc-nums {
+    display: flex;
+    gap: 0.9rem;
+    font-family: var(--font-mono);
+    font-size: 0.74rem;
+    color: var(--accent);
+  }
+  .ea-hc-trap {
+    font-size: 0.84rem;
+    line-height: 1.5;
+    color: var(--ink-2, var(--muted));
+    margin: 0;
+    flex: 1;
+  }
+  .ea-hc-cta {
+    font-family: var(--font-mono);
+    font-size: 0.74rem;
+    color: var(--ink);
+    padding-top: 0.5rem;
+    border-top: 1px solid var(--hairline, var(--border));
+  }
+</style>

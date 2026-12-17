@@ -1,0 +1,355 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { SITE } from '../../config/site';
+import {
+  COMPARISONS,
+  HEIGHT_PROFILES,
+  ERGO_ITEMS,
+  EDITORIAL_LEAD,
+  PRIMARY_STANDARDS,
+  SPEC_VERIFIED_DATE,
+  SPEC_VERIFIED_ISO,
+  computeBiomechanics,
+  cmToInches,
+} from '../../data/ergoData';
+
+const title = 'Ergonomic Dossiers & Field Notes | ErgoAtlas';
+const description =
+  'Technical workstation biomechanics dossiers, BIFMA G1-2013 fit audits, and verified hardware engineering guides from ErgoAtlas.';
+
+const featuredComparisons = COMPARISONS.slice(0, 6);
+const featuredHeights = [
+  HEIGHT_PROFILES[0],  // 5'0" (152 cm)
+  HEIGHT_PROFILES[4],  // 5'4" (163 cm)
+  HEIGHT_PROFILES[9],  // 5'9" (175 cm)
+  HEIGHT_PROFILES[12], // 6'0" (183 cm)
+  HEIGHT_PROFILES[15], // 6'3" (191 cm)
+  HEIGHT_PROFILES[17], // 6'5" (196 cm)
+].filter(Boolean);
+
+const referenceRows = featuredHeights.map((hp) => {
+  const bio = computeBiomechanics({
+    heightCm: hp.heightCm,
+    shoeCm: 2.5,
+    proportion: 'balanced',
+    monitorInches: hp.heightCm >= 183 ? 32 : 27,
+    fixedDeskCm: 74,
+  });
+  return { hp, bio };
+});
+
+const dossierFaqs = [
+  {
+    q: 'What are the core ANSI/BIFMA G1-2013 minimum and maximum desk height cutoffs?',
+    a: 'ANSI/BIFMA G1-2013 defines 57.4–58.5 cm (22.6 in) as the minimum sit-stand floor required to accommodate 5th-percentile seated statures with relaxed shoulders and flat feet, and 123.0–129.0 cm at the upper end for tall standing postures. Standard 74 cm fixed office desks sit 9.4 cm too high for a 163 cm user in sneakers.',
+  },
+  {
+    q: 'How is target seat pan depth calculated in ErgoAtlas field dossiers?',
+    a: 'Target seat depth subtracts a mandatory 6.0 cm popliteal knee clearance from buttock-popliteal femur length so the front edge of the seat pan never compresses behind-knee blood vessels or forces anterior slouching. For a 163 cm user, ideal seat depth sits around 40.9 cm; at 191 cm, it reaches 48.0 cm.',
+  },
+  {
+    q: 'Where should the top bezel of a 27" or 32" display sit under ISO 9241-5?',
+    a: 'ISO 9241-5 aligns the top active bezel 0 to 2.0 cm below seated or standing eye height, maintaining a neutral 15° to 20° downward gaze toward screen center. Keep a 27" display 56–82 cm from your eyes and a 32" 4K display 66–96 cm away to prevent cervical extension.',
+  },
+  {
+    q: 'How often are hardware specs in ErgoAtlas dossiers verified against manufacturer sheets?',
+    a: 'Every one of the 36 calibrated chairs and standing desks in ErgoAtlas is locked to a single canonical engineering ledger recording exact seat lift, pan slider travel, armrest drop, desk travel floor/ceiling, load rating, and regional warranty terms across US, DE, FR, and JP storefronts.',
+  },
+];
+
+const collectionLd = {
+  '@context': 'https://schema.org',
+  '@type': 'CollectionPage',
+  name: title,
+  description,
+  url: `${SITE.url}/dossiers/`,
+  dateModified: SPEC_VERIFIED_ISO,
+  author: {
+    '@type': 'Organization',
+    name: EDITORIAL_LEAD.name,
+    jobTitle: EDITORIAL_LEAD.role,
+    url: EDITORIAL_LEAD.url,
+  },
+  publisher: {
+    '@type': 'Organization',
+    name: SITE.name,
+    url: SITE.url,
+    logo: `${SITE.url}/brand-icon-512.png`,
+  },
+  citation: PRIMARY_STANDARDS.map((s) => s.url),
+};
+
+const itemListLd = {
+  '@context': 'https://schema.org',
+  '@type': 'ItemList',
+  name: 'ErgoAtlas Technical Biomechanics Dossiers & Cutoff Profiles',
+  dateModified: SPEC_VERIFIED_ISO,
+  numberOfItems: featuredComparisons.length + featuredHeights.length,
+  itemListElement: [
+    ...featuredComparisons.map((c, idx) => ({
+      '@type': 'ListItem',
+      position: idx + 1,
+      name: c.title,
+      url: `${SITE.url}/compare/${c.slug}/`,
+    })),
+    ...featuredHeights.map((hp, idx) => ({
+      '@type': 'ListItem',
+      position: featuredComparisons.length + idx + 1,
+      name: `${hp.imperialLabel} (${hp.heightCm} cm) Desk & Chair Geometry`,
+      url: `${SITE.url}/height/${hp.slug}/`,
+    })),
+  ],
+};
+
+const breadcrumbLd = {
+  '@context': 'https://schema.org',
+  '@type': 'BreadcrumbList',
+  itemListElement: [
+    { '@type': 'ListItem', position: 1, name: 'Home', item: `${SITE.url}/` },
+    { '@type': 'ListItem', position: 2, name: 'Dossiers', item: `${SITE.url}/dossiers/` },
+  ],
+};
+
+const faqLd = {
+  '@context': 'https://schema.org',
+  '@type': 'FAQPage',
+  mainEntity: dossierFaqs.map((f) => ({
+    '@type': 'Question',
+    name: f.q,
+    acceptedAnswer: {
+      '@type': 'Answer',
+      text: f.a,
+    },
+  })),
+};
+---
+
+<BaseLayout
+  title={title}
+  description={description}
+  canonical={`${SITE.url}/dossiers/`}
+  pageType="dossiers-index"
+  jsonLd={[collectionLd, itemListLd, breadcrumbLd, faqLd]}
+>
+  <article class="ea-shell">
+    <section class="ea-section" data-track-sec="dossiers_hero">
+      <div class="ea-eyebrow-row">
+        <span class="ea-eyebrow">TECHNICAL MONOGRAPHS &amp; FIELD NOTES · BIFMA G1-2013</span>
+        <span class="ea-verified-stamp">Spec Sheets Verified: {SPEC_VERIFIED_DATE}</span>
+      </div>
+      <h1 class="ea-h1">ErgoAtlas Dossiers</h1>
+      <p class="ea-lead">
+        Millimeter-grounded reference notes edited by <a href="/about/#editorial-board" class="ea-link">{EDITORIAL_LEAD.name}</a> on seated elbow geometry, fixed 29" (74 cm) desk strain, chair pan cutoffs, and standing column rigidity across all <strong>{ERGO_ITEMS.length} calibrated models</strong>. Newly published field dossiers appear automatically below.
+      </p>
+      <div class="ea-pill-links">
+        <a href="/#studio" class="ea-pill-btn ea-btn-primary">Open 1:1 Studio →</a>
+        <a href="/benchmarks/" class="ea-pill-btn">2026 BIFMA Dataset</a>
+        <a href="/gear/" class="ea-pill-btn">36 Hardware Specs</a>
+        <a href="/compare/" class="ea-pill-btn">18 Comparisons</a>
+        <a href="/height/" class="ea-pill-btn">18 Height Profiles</a>
+      </div>
+    </section>
+
+    <section class="ea-section" data-track-sec="dossiers_bifma_cutoffs">
+      <div class="ea-section-head">
+        <div>
+          <span class="ea-eyebrow">CALIBRATED ANTHROPOMETRIC LEDGER · +2.5 CM INDOOR FOOTWEAR</span>
+          <h2 class="ea-h2">BIFMA G1-2013 &amp; ISO 9241-5 Core Reference Cutoffs</h2>
+        </div>
+        <a href="/height/" class="ea-inline-link">Inspect all 18 stature profiles →</a>
+      </div>
+      <div class="ea-table-wrap">
+        <table class="ea-table">
+          <thead>
+            <tr>
+              <th>Stature</th>
+              <th>Seat Height</th>
+              <th>Target Seat Depth</th>
+              <th>Sitting Desk</th>
+              <th>Standing Desk</th>
+              <th>Top Bezel (Sit)</th>
+              <th>vs 74 cm Desk</th>
+              <th>Aeron / TITAN</th>
+            </tr>
+          </thead>
+          <tbody>
+            {referenceRows.map(({ hp, bio }) => (
+              <tr>
+                <td class="ea-mono-cell">
+                  <a href={`/height/${hp.slug}/`} class="ea-table-link">
+                    <strong>{hp.imperialLabel}</strong> ({hp.heightCm} cm)
+                  </a>
+                </td>
+                <td class="ea-mono-cell">{bio.poplitealHeightCm} cm ({cmToInches(bio.poplitealHeightCm)}")</td>
+                <td class="ea-mono-cell">{bio.buttockPoplitealCm} cm</td>
+                <td class="ea-mono-cell">{bio.sittingElbowCm} cm</td>
+                <td class="ea-mono-cell">{bio.standingElbowCm} cm</td>
+                <td class="ea-mono-cell">{bio.monitorTopBezelSitCm} cm</td>
+                <td class="ea-mono-cell">
+                  <span class={Math.abs(bio.fixedDeskDeltaCm) > 3.5 ? 'ea-delta-warn' : 'ea-delta-ok'}>
+                    {bio.fixedDeskDeltaCm > 0 ? `+${bio.fixedDeskDeltaCm}` : bio.fixedDeskDeltaCm} cm
+                  </span>
+                </td>
+                <td class="ea-mono-cell">Size {bio.recommendedAeronSize} / {bio.recommendedSecretlabSize}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="ea-section" data-track-sec="dossiers_methodology">
+      <span class="ea-eyebrow">FIELD AUDIT PROTOCOL &amp; WALK-AWAY CHECKLIST</span>
+      <h2 class="ea-h2">Engineering Formulas &amp; Hardware Walk-Away Thresholds</h2>
+      <ul class="ea-checklist">
+        <li>
+          <strong>Popliteal Seat Elevation:</strong> Target floor-to-pan height equals <code>0.246 × stature × leg_ratio + footwear_cm</code>. If a chair's minimum cylinder height exceeds your popliteal height by more than <code>2.0 cm</code>, heels lift off the floor and hamstring pressure spikes unless paired with a footrest.
+        </li>
+        <li>
+          <strong>Seat Depth &amp; Popliteal Clearance:</strong> Ideal seat pan depth deducts a fixed <code>6.0 cm</code> (2.4 in) clearance behind the knee from buttock-popliteal femur length. Walk away from fixed <code>47.0–49.0 cm</code> pans if you stand under <code>172 cm</code>.
+        </li>
+        <li>
+          <strong>Neutral Seated &amp; Standing Elbow Planes:</strong> Seated typing surface equals seat elevation plus <code>0.135 × stature × torso_ratio</code>; standing desk height tracks <code>0.53 × leg + 0.095 × torso + heel</code>. Walk away from <code>65.0 cm</code> minimum desks below <code>163 cm</code> and walk away from <code>123.0 cm</code> ceiling desks at <code>193 cm+</code>.
+        </li>
+        <li>
+          <strong>ISO 9241-5 Display Geometry:</strong> Position the top active bezel <code>0–2.0 cm</code> below seated or standing eye height and maintain <code>56–82 cm</code> viewing distance for 27" panels (<code>66–96 cm</code> for 32" 4K panels). Shallow <code>60 cm</code> tabletops force monitor arm clamps or cramped focal arcs.
+        </li>
+      </ul>
+    </section>
+
+    <section class="ea-section" data-track-sec="dossiers_featured_comparisons">
+      <div class="ea-section-head">
+        <div>
+          <span class="ea-eyebrow">CORE VERDICT DOSSIERS</span>
+          <h2 class="ea-h2">Flagship Hardware Matchups</h2>
+        </div>
+        <a href="/compare/" class="ea-inline-link">All {COMPARISONS.length} matchups →</a>
+      </div>
+      <div class="ea-card-grid">
+        {featuredComparisons.map((c) => (
+          <a href={`/compare/${c.slug}/`} class="ea-card">
+            <span class="ea-eyebrow">TESTED @ {c.testHeightCm} CM</span>
+            <h3>{c.title}</h3>
+            <p>{c.verdictHeadline}</p>
+            <span class="ea-more">Read verdict →</span>
+          </a>
+        ))}
+      </div>
+    </section>
+
+    <section class="ea-section" data-track-sec="dossiers_height_cutoffs">
+      <div class="ea-section-head">
+        <div>
+          <span class="ea-eyebrow">ANTHROPOMETRIC BOUNDARY GUIDES</span>
+          <h2 class="ea-h2">Key Stature Cutoff Profiles</h2>
+        </div>
+        <a href="/height/" class="ea-inline-link">All {HEIGHT_PROFILES.length} heights →</a>
+      </div>
+      <div class="ea-card-grid">
+        {featuredHeights.map((hp) => (
+          <a href={`/height/${hp.slug}/`} class="ea-card">
+            <span class="ea-eyebrow">{hp.imperialLabel} · {hp.heightCm} CM</span>
+            <h3>{hp.imperialLabel} Desk &amp; Chair Geometry</h3>
+            <p>{hp.trapAlert}</p>
+            <span class="ea-more">Inspect fit guide →</span>
+          </a>
+        ))}
+      </div>
+    </section>
+
+    <section class="ea-section" data-track-sec="dossiers_standards">
+      <span class="ea-eyebrow">PRIMARY NORMATIVE STANDARDS CITED</span>
+      <h2 class="ea-h2">Authoritative Ergonomics &amp; Anthropometry Sources</h2>
+      <div class="ea-std-grid">
+        {PRIMARY_STANDARDS.map((s) => (
+          <div class="ea-std-item">
+            <div class="ea-std-meta">
+              <strong>{s.code}</strong>
+              <span>{s.publisher}</span>
+            </div>
+            <a href={s.url} target="_blank" rel="noopener noreferrer" class="ea-std-link">
+              {s.title} ↗
+            </a>
+            <p>{s.scope}</p>
+          </div>
+        ))}
+      </div>
+    </section>
+
+    <section class="ea-section" data-track-sec="dossiers_faq">
+      <span class="ea-eyebrow">STANDARDS &amp; MEASUREMENT Q&amp;A</span>
+      <h2 class="ea-h2">Dossier Methodology FAQ</h2>
+      <div class="ea-faq-grid">
+        {dossierFaqs.map((f) => (
+          <div class="ea-faq-card">
+            <h3>{f.q}</h3>
+            <p>{f.a}</p>
+          </div>
+        ))}
+      </div>
+    </section>
+  </article>
+</BaseLayout>
+
+<style>
+  .ea-shell { max-width: 72rem; margin: 0 auto; padding: 2.5rem 1.25rem 4.5rem; color: var(--ink); font-family: var(--font-sans); }
+  .ea-section { padding-bottom: 2.5rem; margin-bottom: 2.5rem; border-bottom: 1px solid var(--hairline, var(--border)); }
+  .ea-section:last-child { border-bottom: none; margin-bottom: 0; padding-bottom: 0; }
+  .ea-eyebrow-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; margin-bottom: 0.45rem; }
+  .ea-eyebrow-row .ea-eyebrow { margin-bottom: 0; }
+  .ea-verified-stamp { font-family: var(--font-mono); font-size: 0.66rem; letter-spacing: 0.08em; text-transform: uppercase; padding: 0.2rem 0.55rem; border: 1px solid var(--hairline, var(--border)); background: var(--bg-stage, var(--surface)); color: var(--ink-2, var(--muted)); }
+  .ea-eyebrow { display: block; font-family: var(--font-mono); font-size: 0.68rem; letter-spacing: 0.13em; text-transform: uppercase; color: var(--ink-3, var(--muted)); margin-bottom: 0.45rem; }
+  .ea-h1 { font-family: var(--font-serif, 'Instrument Serif', Georgia, serif); font-size: clamp(2.1rem, 4.3vw, 3.3rem); line-height: 1.08; font-weight: 400; letter-spacing: -0.02em; margin: 0 0 1rem; }
+  .ea-h2 { font-family: var(--font-serif, 'Instrument Serif', Georgia, serif); font-size: clamp(1.45rem, 2.4vw, 2rem); font-weight: 400; margin: 0 0 1.1rem; }
+  .ea-lead { max-width: 50rem; font-size: 1rem; line-height: 1.65; color: var(--ink-2, var(--muted)); margin: 0 0 1.4rem; }
+  .ea-lead strong { color: var(--ink); }
+  .ea-link { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
+  .ea-pill-links { display: flex; flex-wrap: wrap; gap: 0.55rem; }
+  .ea-pill-btn { font-family: var(--font-mono); font-size: 0.74rem; padding: 0.55rem 0.95rem; border: 1px solid var(--hairline, var(--border)); background: var(--bg-stage, var(--surface)); color: var(--ink); text-decoration: none; }
+  .ea-pill-btn:hover { border-color: var(--accent); }
+  .ea-btn-primary { background: var(--accent-btn, #A84422); border-color: var(--accent-btn, #A84422); color: var(--accent-btn-ink, #ffffff); font-weight: 600; }
+  :global(html[data-theme='noir']) .ea-btn-primary,
+  :global(html[data-theme='dark']) .ea-btn-primary { background: #D96B43; border-color: #D96B43; color: #0E0E0D; }
+  .ea-btn-primary:hover { filter: brightness(0.92); }
+  .ea-section-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 0.75rem; }
+  .ea-inline-link { font-family: var(--font-mono); font-size: 0.75rem; color: var(--accent); text-decoration: none; margin-bottom: 1.1rem; }
+  .ea-table-wrap { overflow-x: auto; border: 1px solid var(--hairline, var(--border)); background: var(--bg-stage, var(--surface)); }
+  .ea-table { width: 100%; border-collapse: collapse; font-size: 0.82rem; text-align: left; }
+  .ea-table th { font-family: var(--font-mono); font-size: 0.66rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-3, var(--muted)); padding: 0.72rem 0.8rem; border-bottom: 1px solid var(--hairline, var(--border)); white-space: nowrap; }
+  .ea-table td { padding: 0.7rem 0.8rem; border-bottom: 1px solid var(--hairline, var(--border)); color: var(--ink-2, var(--muted)); }
+  .ea-table tr:last-child td { border-bottom: none; }
+  .ea-mono-cell { font-family: var(--font-mono); font-variant-numeric: tabular-nums; color: var(--ink) !important; white-space: nowrap; }
+  .ea-table-link { color: var(--ink); text-decoration: underline; text-underline-offset: 2px; }
+  .ea-delta-warn { color: #b45309; font-weight: 600; }
+  .ea-delta-ok { color: #15803d; font-weight: 600; }
+  :global(html[data-theme='noir']) .ea-delta-warn,
+  :global(html[data-theme='dark']) .ea-delta-warn { color: #fbbf24; }
+  :global(html[data-theme='noir']) .ea-delta-ok,
+  :global(html[data-theme='dark']) .ea-delta-ok { color: #4ade80; }
+  .ea-checklist { margin: 0; padding-left: 1.2rem; display: grid; gap: 0.85rem; max-width: 58rem; }
+  .ea-checklist li { font-size: 0.92rem; line-height: 1.65; color: var(--ink-2, var(--muted)); }
+  .ea-checklist strong { color: var(--ink); }
+  .ea-checklist code { font-family: var(--font-mono); font-size: 0.8em; padding: 0.08rem 0.35rem; border: 1px solid var(--hairline, var(--border)); background: var(--bg-stage, var(--surface)); color: var(--ink); }
+  .ea-card-grid { display: grid; grid-template-columns: repeat(1, minmax(0, 1fr)); gap: 1rem; }
+  @media (min-width: 640px) { .ea-card-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (min-width: 1024px) { .ea-card-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  .ea-card { display: flex; flex-direction: column; gap: 0.45rem; background: var(--bg-stage, var(--surface)); border: 1px solid var(--hairline, var(--border)); padding: 1.2rem; text-decoration: none; }
+  .ea-card:hover { border-color: var(--accent); }
+  .ea-card h3 { font-family: var(--font-serif, 'Instrument Serif', Georgia, serif); font-size: 1.3rem; font-weight: 400; line-height: 1.2; color: var(--ink); margin: 0; }
+  .ea-card p { font-size: 0.85rem; line-height: 1.55; color: var(--ink-2, var(--muted)); margin: 0; flex: 1; }
+  .ea-more { font-family: var(--font-mono); font-size: 0.73rem; color: var(--accent); margin-top: 0.35rem; }
+  .ea-std-grid { display: grid; grid-template-columns: repeat(1, minmax(0, 1fr)); gap: 0.85rem; }
+  @media (min-width: 768px) { .ea-std-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .ea-std-item { background: var(--bg-stage, var(--surface)); border: 1px solid var(--hairline, var(--border)); padding: 1.05rem 1.15rem; display: flex; flex-direction: column; gap: 0.35rem; }
+  .ea-std-meta { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.4rem; font-family: var(--font-mono); font-size: 0.67rem; }
+  .ea-std-meta strong { color: var(--accent); letter-spacing: 0.08em; text-transform: uppercase; }
+  .ea-std-meta span { color: var(--ink-3, var(--muted)); }
+  .ea-std-link { font-size: 0.9rem; font-weight: 600; color: var(--ink); text-decoration: none; line-height: 1.35; }
+  .ea-std-link:hover { color: var(--accent); text-decoration: underline; }
+  .ea-std-item p { font-size: 0.82rem; line-height: 1.55; color: var(--ink-2, var(--muted)); margin: 0; }
+  .ea-faq-grid { display: grid; grid-template-columns: repeat(1, minmax(0, 1fr)); gap: 1rem; }
+  @media (min-width: 768px) { .ea-faq-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .ea-faq-card { background: var(--bg-stage, var(--surface)); border: 1px solid var(--hairline, var(--border)); padding: 1.25rem; }
+  .ea-faq-card h3 { font-family: var(--font-serif, 'Instrument Serif', Georgia, serif); font-size: 1.28rem; font-weight: 400; line-height: 1.25; color: var(--ink); margin: 0 0 0.55rem; }
+  .ea-faq-card p { font-size: 0.86rem; line-height: 1.6; color: var(--ink-2, var(--muted)); margin: 0; }
+</style>

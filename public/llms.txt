@@ -1,0 +1,118 @@
+# ErgoAtlas
+
+> 1:1 BIFMA G1-2013 & ISO 9241-5 Workstation Biomechanics Studio and 36-Model Ergonomic Hardware Reference (22 Flagship Chairs + 14 Standing Desks).
+
+ErgoAtlas computes exact seated desk height, standing desk height, seat pan elevation, seat depth, display top-bezel sightlines, and fixed-desk shrug deltas across statures 145–208 cm (4'9"–6'10"), cross-checked millimeter-by-millimeter against 36 verified ergonomic chairs and standing desks.
+
+## Core Interactive Tools & Reference Hubs
+- [1:1 Workstation Ergonomics Workbench](https://ergoatlas.com/#studio): Interactive BIFMA G1-2013 & ISO 9241-5 calculator with live 1:1 elevation diagram, footwear heel offset (0 / 2.5 / 3.5 cm), leg-to-torso ratio, display diagonal (24"–49"), and instant 36-model fit scoring.
+- [2026 Canonical Ergonomic Benchmark Dataset](https://ergoatlas.com/benchmarks/): Complete comparative engineering tables for all 22 ergonomic chairs and 14 standing desks (travel bounds, seat depth, BIFMA G1 compliance, load ratings, warranties, US/EU/JP street pricing).
+- [All 36 Ergonomic Chairs & Standing Desks](https://ergoatlas.com/gear/): Filterable hardware directory with mechanical bounds and walk-away cutoffs.
+- [18 Head-to-Head Comparisons](https://ergoatlas.com/compare/): Zero-hedging side-by-side verdicts comparing flagship chairs and standing desks.
+- [Height-Specific Desk & Chair Guides](https://ergoatlas.com/height/): 18 calibrated stature blueprints from 5'0" (152 cm) to 6'5" (196 cm).
+
+## Multilingual Regional Hubs (Localized Pricing & Retail Availability)
+- [Deutsch — ErgoAtlas DE (EUR / 230V / DIN EN 1335)](https://ergoatlas.com/de/): German-language ergonomic workbench and DACH hardware guide.
+- [Français — ErgoAtlas FR (EUR / 230V / NF EN 1335)](https://ergoatlas.com/fr/): French-language ergonomic workbench and France/EU hardware guide.
+- [日本語 — ErgoAtlas JP (JPY / 100V / Okamura & FlexiSpot JP)](https://ergoatlas.com/ja/): Japanese-language barefoot workstation workbench and domestic retailer matrix.
+
+## Open CC BY 4.0 Datasets (Direct Machine-Readable Downloads)
+- [ErgoAtlas 36-Model Hardware Specs (CSV, CC BY 4.0)](https://ergoatlas.com/data/ergoatlas-36-specs.csv): Complete 36-model specification table (22 chairs + 14 desks) with raw and 25 mm top-normalized standing desk elevations, load ratings, warranties, regional dealers, and verification dates.
+- [ErgoAtlas 36-Model Hardware Specs (JSON, CC BY 4.0)](https://ergoatlas.com/data/ergoatlas-36-specs.json): Full structured JSON dataset including primary normative standard references, owner field notes, editorial attribution, and normalized top-of-desktop elevation ranges.
+- [BIFMA G1-2013 & ISO 9241-5 Workstation Height Reference 145–208 cm (CSV, CC BY 4.0)](https://ergoatlas.com/data/bifma-heights-145-208.csv): 1 cm anthropometric increments from 145 to 208 cm for both barefoot (0 cm) and indoor sneakers (2.5 cm), including seat height, seat depth, seated/standing desk elevation, monitor top bezel, footrest delta, and Aeron/Secretlab sizing.
+
+## Read-Only MCP Server & Agentic Discovery
+- [AI Catalog (ARD 1.0)](https://ergoatlas.com/.well-known/ai-catalog.json): Machine-readable agentic resource catalog.
+- [MCP Server Card (SEP-2127)](https://ergoatlas.com/mcp/server-card): Read-only tool schemas for `calculate_workstation_ergonomics`, `list_ergonomic_gear`, and `compare_ergonomic_models`.
+- [Read-Only MCP Endpoint](https://ergoatlas.com/mcp): Streamable HTTP JSON-RPC 2.0 endpoint (POST, read-only, rate-limited 30 req/min/IP, zero authentication required).
+- **Available Read-Only MCP Tools**:
+  - `calculate_workstation_ergonomics`: Computes BIFMA G1-2013 & ISO 9241-5 seat height, seat depth, seated/standing desk elevation, eye line, footrest height, 2D Height × Weight Aeron/Secretlab sizing, and top 5 mechanically matched chairs & desks normalized for desktop thickness (`weight_kg`, `desktop_thickness_cm` supported).
+  - `list_ergonomic_gear`: Filters all 36 verified chairs and standing desks by `category`, `brand`, `max_price_usd`, `bifma_only`, or live `fit_height_cm` compatibility score.
+  - `compare_ergonomic_models`: Compares any two models (or any of the 18 curated comparison slugs) on millimeter travel bounds, pricing across US/EU/JP, warranty, load capacity, editorial verdict, and walk-away cutoffs (returns structured error with available slugs if unrecognized).
+
+## 22 Calibrated Ergonomic Chairs (`https://ergoatlas.com/gear/<slug>/`)
+- [Herman Miller Aeron Remastered (Size A)](https://ergoatlas.com/gear/herman-miller-aeron-a/): Seat 37.5–48.3 cm · Depth 40.6 cm fixed · Fit 147–175 cm · 12 yr · 136 kg · $1,445
+- [Herman Miller Aeron Remastered (Size B)](https://ergoatlas.com/gear/herman-miller-aeron-b/): Seat 40.6–52.1 cm · Depth 43.2 cm fixed · Fit 160–191 cm · 12 yr · 159 kg · $1,445
+- [Herman Miller Aeron Remastered (Size C)](https://ergoatlas.com/gear/herman-miller-aeron-c/): Seat 40.6–52.1 cm · Depth 47 cm fixed · Fit 178–208 cm · 12 yr · 159 kg · $1,445
+- [Herman Miller Embody](https://ergoatlas.com/gear/herman-miller-embody/): Seat 40.6–52.1 cm · Depth 38.1–45.7 cm slide · Fit 158–198 cm · 12 yr · 136 kg · $1,895
+- [Herman Miller Mirra 2](https://ergoatlas.com/gear/herman-miller-mirra-2/): Seat 40.6–52.1 cm · Depth 41.3–45.7 cm slide · Fit 158–195 cm · 12 yr · 159 kg · $1,395
+- [Herman Miller Sayl](https://ergoatlas.com/gear/herman-miller-sayl/): Seat 40.6–52.1 cm · Depth 40.6–45.7 cm slide · Fit 155–185 cm · 12 yr · 159 kg · $895
+- [Steelcase Leap V2](https://ergoatlas.com/gear/steelcase-leap-v2/): Seat 39.4–52.1 cm · Depth 40–47.6 cm slide · Fit 152–198 cm · 12 yr · 181 kg · $1,299
+- [Steelcase Gesture](https://ergoatlas.com/gear/steelcase-gesture/): Seat 40.6–53.3 cm · Depth 40–47 cm slide · Fit 157–201 cm · 12 yr · 181 kg · $1,449
+- [Steelcase Karman](https://ergoatlas.com/gear/steelcase-karman/): Seat 40.6–52.1 cm · Depth 43.2 cm fixed · Fit 158–193 cm · 12 yr · 159 kg · $949
+- [Steelcase Amia](https://ergoatlas.com/gear/steelcase-amia/): Seat 40.6–53.3 cm · Depth 39.4–47 cm slide · Fit 155–195 cm · 12 yr · 181 kg · $999
+- [Secretlab TITAN Evo (Small)](https://ergoatlas.com/gear/secretlab-titan-evo-s/): Seat 44–51.5 cm · Depth 46.5 cm fixed · Fit 150–169 cm · 5 yr · 90 kg · $519
+- [Secretlab TITAN Evo (Regular)](https://ergoatlas.com/gear/secretlab-titan-evo-r/): Seat 45–54.5 cm · Depth 49 cm fixed · Fit 170–189 cm · 5 yr · 100 kg · $549
+- [Secretlab TITAN Evo (XL)](https://ergoatlas.com/gear/secretlab-titan-evo-xl/): Seat 46–55.5 cm · Depth 50 cm fixed · Fit 181–205 cm · 5 yr · 180 kg · $599
+- [Haworth Fern](https://ergoatlas.com/gear/haworth-fern/): Seat 41.9–54.6 cm · Depth 39.4–47 cm slide · Fit 160–198 cm · 12 yr · 147 kg · $1,149
+- [Haworth Zody II](https://ergoatlas.com/gear/haworth-zody-2/): Seat 40.6–53.3 cm · Depth 40.6–48.3 cm slide · Fit 158–198 cm · 12 yr · 147 kg · $1,099
+- [Branch Ergonomic Chair Pro](https://ergoatlas.com/gear/branch-ergonomic-pro/): Seat 43.2–53.3 cm · Depth 41.9–48.3 cm slide · Fit 160–193 cm · 7 yr · 125 kg · $499
+- [Branch Verve](https://ergoatlas.com/gear/branch-verve/): Seat 41.9–52.1 cm · Depth 43.2–48.3 cm slide · Fit 160–188 cm · 7 yr · 125 kg · $549
+- [Okamura Contessa Seconda](https://ergoatlas.com/gear/okamura-contessa-2/): Seat 42–52 cm · Depth 40–45 cm slide · Fit 155–192 cm · 12 yr · 136 kg · $1,695
+- [Okamura Sylphy](https://ergoatlas.com/gear/okamura-sylphy/): Seat 42–52 cm · Depth 41–46 cm slide · Fit 150–188 cm · 8 yr · 136 kg · $895
+- [Interstuhl EVERYis1](https://ergoatlas.com/gear/interstuhl-every-is1/): Seat 41–52 cm · Depth 41–47 cm slide · Fit 156–195 cm · 10 yr · 120 kg · $749
+- [Vitra ID Trim](https://ergoatlas.com/gear/vitra-id-trim/): Seat 40–52 cm · Depth 40–45 cm slide · Fit 158–196 cm · 10 yr · 120 kg · $1,295
+- [Humanscale Freedom](https://ergoatlas.com/gear/humanscale-freedom/): Seat 40.6–53.3 cm · Depth 41.3–47.6 cm slide · Fit 158–196 cm · 15 yr · 136 kg · $1,399
+
+## 14 Calibrated Standing Desks (`https://ergoatlas.com/gear/<slug>/`)
+- [FlexiSpot E7](https://ergoatlas.com/gear/flexispot-e7/): Travel 58–123 cm · 3-Stage 2-Leg · 76 cm depth · BIFMA G1-2013 · 15 yr · 161 kg · $499
+- [FlexiSpot E7 Pro](https://ergoatlas.com/gear/flexispot-e7-pro/): Travel 63.5–128.5 cm · 3-Stage 2-Leg · 76 cm depth · Non-BIFMA low · 15 yr · 200 kg · $599
+- [FlexiSpot E7Q Odin (4-Leg)](https://ergoatlas.com/gear/flexispot-e7q-odin/): Travel 60.5–125.5 cm · 3-Stage 4-Leg · 80 cm depth · Non-BIFMA low · 15 yr · 300 kg · $999
+- [FlexiSpot E5](https://ergoatlas.com/gear/flexispot-e5/): Travel 62–127 cm · 3-Stage 2-Leg · 71 cm depth · Non-BIFMA low · 10 yr · 100 kg · $349
+- [Uplift V2](https://ergoatlas.com/gear/uplift-v2/): Travel 64.3–129.3 cm · 3-Stage 2-Leg · 76 cm depth · Non-BIFMA low · 15 yr · 161 kg · $699
+- [Uplift V2-Commercial](https://ergoatlas.com/gear/uplift-v2-commercial/): Travel 57.4–123.7 cm · 3-Stage 2-Leg · 76 cm depth · BIFMA G1-2013 · 15 yr · 161 kg · $769
+- [Desky Dual Hardwood](https://ergoatlas.com/gear/desky-dual-hardwood/): Travel 60–125 cm · 3-Stage 2-Leg · 75 cm depth · Non-BIFMA low · 10 yr · 140 kg · $849
+- [Branch Standing Desk](https://ergoatlas.com/gear/branch-standing-desk/): Travel 63.5–132.1 cm · 3-Stage 2-Leg · 76 cm depth · Non-BIFMA low · 10 yr · 125 kg · $699
+- [Secretlab MAGNUS Pro](https://ergoatlas.com/gear/secretlab-magnus-pro/): Travel 65–125 cm · 3-Stage 2-Leg · 70 cm depth · Non-BIFMA low · 5 yr · 120 kg · $849
+- [Secretlab MAGNUS Pro XL](https://ergoatlas.com/gear/secretlab-magnus-pro-xl/): Travel 65–125 cm · 3-Stage 2-Leg · 80 cm depth · Non-BIFMA low · 5 yr · 120 kg · $999
+- [Steelcase Solo](https://ergoatlas.com/gear/steelcase-solo/): Travel 57.4–123.7 cm · 3-Stage 2-Leg · 74 cm depth · BIFMA G1-2013 · 12 yr · 125 kg · $899
+- [Autonomous SmartDesk Pro](https://ergoatlas.com/gear/autonomous-smartdesk-pro/): Travel 66.5–132.1 cm · 3-Stage 2-Leg · 74 cm depth · Non-BIFMA low · 7 yr · 140 kg · $699
+- [Herman Miller Jarvis Bamboo](https://ergoatlas.com/gear/fully-jarvis-bamboo/): Travel 57.9–122.7 cm · 3-Stage 2-Leg · 76 cm depth · BIFMA G1-2013 · 15 yr · 158 kg · $895
+- [IKEA MITTZON Electric](https://ergoatlas.com/gear/ikea-mittzon-electric/): Travel 65–125 cm · 2-Stage 2-Leg · 80 cm depth · Non-BIFMA low · 10 yr · 80 kg · $549
+
+## 18 Head-to-Head Comparisons (`https://ergoatlas.com/compare/<slug>/`)
+- [Aeron vs Embody: Exact Spec & Fit Verdict](https://ergoatlas.com/compare/aeron-vs-embody/): Winner — Herman Miller Embody. Embody wins for all-day movement & adjustable depth; Aeron B wins strictly on summer cooling and $450 lower cost.
+- [Steelcase Leap V2 vs Gesture: Biomechanics](https://ergoatlas.com/compare/leap-v2-vs-gesture/): Winner — Steelcase Leap V2. Leap V2 wins for lower-back support and $150 savings; Gesture wins strictly on 360° multi-device armrest reach.
+- [Herman Miller Aeron vs Steelcase Leap V2](https://ergoatlas.com/compare/aeron-vs-leap-v2/): Winner — Steelcase Leap V2. Leap V2 wins as the safer biomechanical fit across heights 152–198 cm; Aeron B wins for hot rooms and disciplined upright mesh.
+- [Aeron Size B vs Size C: Exact Fit Cutoffs](https://ergoatlas.com/compare/aeron-size-b-vs-size-c/): Winner — Herman Miller Aeron Remastered (Size C). Buy Size C at 183 cm (6'0") or taller; stay on Size B between 163 and 180 cm so the front rim stays clear of your knees.
+- [Aeron Size A vs Size B: Petite Fit Cutoff](https://ergoatlas.com/compare/aeron-size-a-vs-size-b/): Winner — Herman Miller Aeron Remastered (Size A). Buy Size A under 163 cm (5'4") for its 37.5 cm low drop and 40.6 cm pan; move to Size B at 165 cm and above.
+- [FlexiSpot E7 vs Uplift V2: Height & Value](https://ergoatlas.com/compare/flexispot-e7-vs-uplift-v2/): Winner — FlexiSpot E7. FlexiSpot E7 wins for users under 191 cm with BIFMA 58.0 cm low drop and $200 savings; Uplift V2 wins above 192 cm.
+- [FlexiSpot E7 vs E7 Pro: T-Frame vs C-Frame](https://ergoatlas.com/compare/flexispot-e7-vs-e7-pro/): Winner — FlexiSpot E7. Pick E7 below 168 cm for BIFMA 58.0 cm drop; pick E7 Pro above 185 cm for 128.5 cm height, 200 kg load, and cable tray.
+- [Secretlab TITAN Evo Regular vs XL Cutoff](https://ergoatlas.com/compare/secretlab-regular-vs-xl/): Winner — Secretlab TITAN Evo (XL). Choose XL at 186 cm (6'1"+) or over 95 kg for its 180 kg heavy-duty wheelbase; stay on Regular between 172 and 185 cm.
+- [Secretlab TITAN Evo Small vs Regular](https://ergoatlas.com/compare/secretlab-small-vs-regular/): Winner — Secretlab TITAN Evo (Small). Pick Small at 169 cm (5'6") or shorter to cut 2.5 cm of knee-pinching pan depth; move to Regular at 172 cm+.
+- [Haworth Fern vs Herman Miller Embody](https://ergoatlas.com/compare/haworth-fern-vs-embody/): Winner — Haworth Fern. Haworth Fern wins on value ($746 less), true 4D armrests, and tall-user height; Embody wins on lower seat drop and zero rear pan gap.
+- [Uplift V2 vs V2-Commercial: Worth $70 More?](https://ergoatlas.com/compare/uplift-v2-vs-v2-commercial/): Winner — Uplift V2-Commercial. Pay the extra $70 for V2-Commercial if anyone using the desk is under 173 cm; pick standard V2 above 193 cm.
+- [Secretlab MAGNUS Pro vs Uplift V2](https://ergoatlas.com/compare/secretlab-magnus-pro-vs-uplift-v2/): Winner — Uplift V2. Uplift V2 wins on warranty (15 vs 5 yr), payload (161 vs 120 kg), and 76 cm optical depth; MAGNUS Pro wins purely on one-cord cabling.
+- [Okamura Contessa Seconda vs Aeron B](https://ergoatlas.com/compare/okamura-contessa-2-vs-aeron/): Winner — Okamura Contessa Seconda. Contessa Seconda wins in Japan and for sliding seat depth + armrest levers; Aeron B wins on lower 40.6 cm drop and US price.
+- [Steelcase Karman vs Herman Miller Aeron B](https://ergoatlas.com/compare/steelcase-karman-vs-aeron/): Winner — Steelcase Karman. Karman wins for edge-free thigh comfort and $496 lower price; Aeron B wins for manual tension tuning and 5° forward tilt.
+- [Branch Ergonomic Pro vs Steelcase Amia](https://ergoatlas.com/compare/branch-ergonomic-pro-vs-steelcase-amia/): Winner — Steelcase Amia. Amia wins on 12-year build longevity, 40.6 cm lower seat, and 181 kg durability; Branch Pro wins strictly on a hard $500 budget.
+- [Interstuhl EVERYis1 vs Steelcase Leap V2](https://ergoatlas.com/compare/interstuhl-every-is1-vs-steelcase-leap-v2/): Winner — Interstuhl EVERYis1. EVERYis1 wins in DACH/EU for delivering 90% of Leap kinematics at €546 less; Leap V2 wins for heavy 181 kg builds and lumbar tuning.
+- [FlexiSpot E7Q Odin vs MAGNUS Pro XL](https://ergoatlas.com/compare/flexispot-e7q-vs-secretlab-magnus-pro-xl/): Winner — FlexiSpot E7Q Odin (4-Leg). E7Q Odin wins decisively on 4-leg wobble elimination, 300 kg payload, 15-year warranty, and lower 60.5 cm height at the exact same $999 price.
+- [IKEA MITTZON vs FlexiSpot E7: Full Verdict](https://ergoatlas.com/compare/ikea-mittzon-vs-flexispot-e7/): Winner — FlexiSpot E7. FlexiSpot E7 beats IKEA MITTZON on every mechanical metric—3-stage BIFMA 58 cm drop, 2× load capacity, 15-year warranty, and lower US/DE price.
+
+## 18 Height-Specific Desk & Chair Guides (`https://ergoatlas.com/height/<slug>/`)
+- [5'0" (152 cm) Desk & Chair Height Guide](https://ergoatlas.com/height/5-ft-0-desk-height/): Seat 39.9 cm · Seated Desk 60.4 cm · Standing Desk 97.5 cm · Top Bezel 107.1 cm · Aeron Size A
+- [5'1" (155 cm) Desk & Chair Height Guide](https://ergoatlas.com/height/5-ft-1-desk-height/): Seat 40.6 cm · Seated Desk 61.5 cm · Standing Desk 99.4 cm · Top Bezel 109.1 cm · Aeron Size A
+- [5'2" (157 cm) Desk & Chair Height Guide](https://ergoatlas.com/height/5-ft-2-desk-height/): Seat 41.1 cm · Seated Desk 62.3 cm · Standing Desk 100.6 cm · Top Bezel 110.5 cm · Aeron Size A
+- [5'3" (160 cm) Desk & Chair Height Guide](https://ergoatlas.com/height/5-ft-3-desk-height/): Seat 41.9 cm · Seated Desk 63.5 cm · Standing Desk 102.5 cm · Top Bezel 112.7 cm · Aeron Size A
+- [5'4" (163 cm) Desk & Chair Height Guide](https://ergoatlas.com/height/5-ft-4-desk-height/): Seat 42.6 cm · Seated Desk 64.6 cm · Standing Desk 104.4 cm · Top Bezel 114.8 cm · Aeron Size B
+- [5'5" (165 cm) Desk & Chair Height Guide](https://ergoatlas.com/height/5-ft-5-desk-height/): Seat 43.1 cm · Seated Desk 65.4 cm · Standing Desk 105.6 cm · Top Bezel 116.2 cm · Aeron Size B
+- [5'6" (168 cm) Desk & Chair Height Guide](https://ergoatlas.com/height/5-ft-6-desk-height/): Seat 43.8 cm · Seated Desk 66.5 cm · Standing Desk 107.5 cm · Top Bezel 118.2 cm · Aeron Size B
+- [5'7" (170 cm) Desk & Chair Height Guide](https://ergoatlas.com/height/5-ft-7-desk-height/): Seat 44.3 cm · Seated Desk 67.3 cm · Standing Desk 108.8 cm · Top Bezel 119.7 cm · Aeron Size B
+- [5'8" (173 cm) Desk & Chair Height Guide](https://ergoatlas.com/height/5-ft-8-desk-height/): Seat 45.1 cm · Seated Desk 68.5 cm · Standing Desk 110.6 cm · Top Bezel 121.8 cm · Aeron Size B
+- [5'9" (175 cm) Desk & Chair Height Guide](https://ergoatlas.com/height/5-ft-9-desk-height/): Seat 45.6 cm · Seated Desk 69.2 cm · Standing Desk 111.9 cm · Top Bezel 123.2 cm · Aeron Size B
+- [5'10" (178 cm) Desk & Chair Height Guide](https://ergoatlas.com/height/5-ft-10-desk-height/): Seat 46.3 cm · Seated Desk 70.3 cm · Standing Desk 113.8 cm · Top Bezel 125.3 cm · Aeron Size B
+- [5'11" (180 cm) Desk & Chair Height Guide](https://ergoatlas.com/height/5-ft-11-desk-height/): Seat 46.8 cm · Seated Desk 71.1 cm · Standing Desk 115 cm · Top Bezel 126.7 cm · Aeron Size B
+- [6'0" (183 cm) Desk & Chair Height Guide](https://ergoatlas.com/height/6-ft-0-desk-height/): Seat 47.5 cm · Seated Desk 72.2 cm · Standing Desk 116.9 cm · Top Bezel 128.8 cm · Aeron Size C
+- [6'1" (185 cm) Desk & Chair Height Guide](https://ergoatlas.com/height/6-ft-1-desk-height/): Seat 48 cm · Seated Desk 73 cm · Standing Desk 118.1 cm · Top Bezel 130.2 cm · Aeron Size C
+- [6'2" (188 cm) Desk & Chair Height Guide](https://ergoatlas.com/height/6-ft-2-desk-height/): Seat 48.7 cm · Seated Desk 74.1 cm · Standing Desk 120 cm · Top Bezel 132.2 cm · Aeron Size C
+- [6'3" (191 cm) Desk & Chair Height Guide](https://ergoatlas.com/height/6-ft-3-desk-height/): Seat 49.5 cm · Seated Desk 75.3 cm · Standing Desk 121.9 cm · Top Bezel 134.4 cm · Aeron Size C
+- [6'4" (193 cm) Desk & Chair Height Guide](https://ergoatlas.com/height/6-ft-4-desk-height/): Seat 50 cm · Seated Desk 76.1 cm · Standing Desk 123.1 cm · Top Bezel 135.8 cm · Aeron Size C
+- [6'5" (196 cm) Desk & Chair Height Guide](https://ergoatlas.com/height/6-ft-5-desk-height/): Seat 50.7 cm · Seated Desk 77.2 cm · Standing Desk 125 cm · Top Bezel 137.9 cm · Aeron Size C
+
+## Policies & Contact
+- [About & Methodology](https://ergoatlas.com/about/): BIFMA G1-2013 & ISO 9241-5 anthropometric formulas and hardware verification protocol.
+- [Privacy Policy](https://ergoatlas.com/privacy/): Browser-local computation with zero personal telemetry.
+- [Terms of Service](https://ergoatlas.com/terms/): Reference usage terms.
+- [Affiliate Disclosure](https://ergoatlas.com/refund/): Independent retailer disclosure.
+- Contact: support@ergoatlas.com
